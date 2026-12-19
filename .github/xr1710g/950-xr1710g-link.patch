@@ -1,0 +1,654 @@
+Subject: [PATCH] net: airoha: track port state, adapt USXGMII and report RTL826x link speed
+
+Adapted from YYH2913/openwrt b5153fe8091be17335eca586710defbae8010073
+620-624, 630-631, 744-04 by Ryan Chen and Yanghan Ye.
+
+--- a/drivers/net/pcs/airoha/pcs-airoha-common.c
++++ b/drivers/net/pcs/airoha/pcs-airoha-common.c
+@@ -398,17 +398,20 @@
+ 	state->duplex = DUPLEX_FULL;
+ }
+ 
+-static void airoha_pcs_get_state_usxgmii(struct airoha_pcs_priv *priv, int index,
++static void airoha_pcs_get_state_usxgmii(struct airoha_pcs_port *port,
++					 unsigned int neg_mode,
+ 					 struct phylink_link_state *state)
+ {
++	struct airoha_pcs_priv *priv = port->priv;
+ 	const struct airoha_pcs_match_data *data = priv->data;
+-	struct airoha_pcs_maps *maps = &priv->maps[index];
++	struct airoha_pcs_maps *maps = &priv->maps[port->index];
++	int applied_speed = READ_ONCE(port->usxgmii_speed);
+ 	u32 an_done, lpa;
+ 
+ 	/* Trigger HW workaround if needed. If an error is reported,
+ 	 * consider link down and test again later.
+ 	 */
+-	if (data->rxlock_workaround && data->rxlock_workaround(priv, index)) {
++	if (data->rxlock_workaround && data->rxlock_workaround(priv, port->index)) {
+ 		state->link = false;
+ 		return;
+ 	}
+@@ -424,8 +427,23 @@
+ 
+ 	state->link = !!(lpa & MDIO_USXGMII_LINK);
+ 	state->an_complete = !!(an_done & AIROHA_PCS_USXGMII_PCS_AN_COMPLETE);
++	if (neg_mode == PHYLINK_PCS_NEG_INBAND_ENABLED && !state->an_complete) {
++		state->link = false;
++		return;
++	}
+ 
+ 	phylink_decode_usxgmii_word(state, lpa);
++
++	if (state->speed == SPEED_10)
++		state->link = false;
++
++	/* phylink reprograms the resolved speed only across a link edge.
++	 * Keep reporting down until pcs_link_down clears the applied speed;
++	 * a diagnostic get_state must not consume this edge before resolve.
++	 */
++	if (neg_mode == PHYLINK_PCS_NEG_INBAND_ENABLED && state->link &&
++	    applied_speed != SPEED_UNKNOWN && applied_speed != state->speed)
++		state->link = false;
+ }
+ 
+ static void airoha_pcs_get_state_10gbaser(struct airoha_pcs_priv *priv, int index,
+@@ -480,7 +498,7 @@
+ 		airoha_pcs_get_state_hsgmii(priv, port->index, state);
+ 		break;
+ 	case PHY_INTERFACE_MODE_USXGMII:
+-		airoha_pcs_get_state_usxgmii(priv, port->index, state);
++		airoha_pcs_get_state_usxgmii(port, neg_mode, state);
+ 		break;
+ 	case PHY_INTERFACE_MODE_10GBASER:
+ 		airoha_pcs_get_state_10gbaser(priv, port->index, state);
+@@ -488,6 +506,100 @@
+ 	default:
+ 		return;
+ 	}
++}
++
++static int airoha_pcs_validate(struct phylink_pcs *pcs,
++			       unsigned long *supported,
++			       const struct phylink_link_state *state)
++{
++	/* Airoha USXGMII mode and rate-adaptation registers only support
++	 * 100M/1G/2.5G/5G/10G (no 10M encoding).
++	 */
++	if (state->interface == PHY_INTERFACE_MODE_USXGMII) {
++		phylink_clear(supported, 10baseT_Half);
++		phylink_clear(supported, 10baseT_Full);
++	}
++
++	return 0;
++}
++
++static void airoha_pcs_set_rate_adaptation(struct airoha_pcs_maps *maps,
++					   bool bypass)
++{
++	u32 rate_adapt = AIROHA_PCS_HSGMII_RATE_ADAPT_RX_EN |
++			 AIROHA_PCS_HSGMII_RATE_ADAPT_TX_EN;
++
++	if (bypass)
++		rate_adapt |= AIROHA_PCS_HSGMII_RATE_ADAPT_RX_BYPASS |
++			      AIROHA_PCS_HSGMII_RATE_ADAPT_TX_BYPASS;
++
++	regmap_update_bits(maps->hsgmii_rate_adp,
++			   AIROHA_PCS_HSGMII_RATE_ADAPT_CTRL_0,
++			   AIROHA_PCS_HSGMII_RATE_ADAPT_RX_BYPASS |
++			   AIROHA_PCS_HSGMII_RATE_ADAPT_TX_BYPASS |
++			   AIROHA_PCS_HSGMII_RATE_ADAPT_RX_EN |
++			   AIROHA_PCS_HSGMII_RATE_ADAPT_TX_EN,
++			   rate_adapt);
++}
++
++static int airoha_pcs_set_usxgmii_speed(struct airoha_pcs_maps *maps,
++					unsigned int neg_mode,
++					phy_interface_t interface,
++					int speed)
++{
++	bool force_mode = interface == PHY_INTERFACE_MODE_10GBASER ||
++			  neg_mode != PHYLINK_PCS_NEG_INBAND_ENABLED;
++	bool bypass;
++	u32 mode;
++	u32 rate_adapt;
++
++	switch (speed) {
++	case SPEED_10000:
++		rate_adapt = AIROHA_PCS_HSGMII_RATE_ADPT_FORCE_RATE_ADAPT_MODE_10000;
++		mode = AIROHA_PCS_USXGMII_MODE_10000;
++		bypass = true;
++		break;
++	case SPEED_5000:
++		rate_adapt = AIROHA_PCS_HSGMII_RATE_ADPT_FORCE_RATE_ADAPT_MODE_5000;
++		mode = AIROHA_PCS_USXGMII_MODE_5000;
++		bypass = false;
++		break;
++	case SPEED_2500:
++		rate_adapt = AIROHA_PCS_HSGMII_RATE_ADPT_FORCE_RATE_ADAPT_MODE_2500;
++		mode = AIROHA_PCS_USXGMII_MODE_2500;
++		bypass = false;
++		break;
++	case SPEED_1000:
++		rate_adapt = AIROHA_PCS_HSGMII_RATE_ADPT_FORCE_RATE_ADAPT_MODE_1000;
++		mode = AIROHA_PCS_USXGMII_MODE_1000;
++		bypass = false;
++		break;
++	case SPEED_100:
++		rate_adapt = AIROHA_PCS_HSGMII_RATE_ADPT_FORCE_RATE_ADAPT_MODE_100;
++		mode = AIROHA_PCS_USXGMII_MODE_100;
++		bypass = false;
++		break;
++	default:
++		return -EINVAL;
++	}
++
++	airoha_pcs_set_rate_adaptation(maps, bypass);
++
++	if (force_mode)
++		regmap_update_bits(maps->usxgmii_pcs,
++				   AIROHA_PCS_USXGMII_PCS_AN_CONTROL_7,
++				   AIROHA_PCS_USXGMII_RATE_UPDATE_MODE |
++				   AIROHA_PCS_USXGMII_MODE,
++				   AIROHA_PCS_USXGMII_RATE_UPDATE_MODE | mode);
++
++	regmap_update_bits(maps->hsgmii_rate_adp,
++			   AIROHA_PCS_HSGMII_RATE_ADAPT_CTRL_11,
++			   AIROHA_PCS_HSGMII_RATE_ADPT_FORCE_RATE_ADAPT_MODE_EN |
++			   AIROHA_PCS_HSGMII_RATE_ADPT_FORCE_RATE_ADAPT_MODE,
++			   AIROHA_PCS_HSGMII_RATE_ADPT_FORCE_RATE_ADAPT_MODE_EN |
++			   rate_adapt);
++
++	return 0;
+ }
+ 
+ static int airoha_pcs_config(struct phylink_pcs *pcs, unsigned int neg_mode,
+@@ -499,26 +611,29 @@
+ 	struct airoha_pcs_priv *priv = port->priv;
+ 	const struct airoha_pcs_match_data *data;
+ 	struct airoha_pcs_maps *maps;
++	bool initialized;
+ 	int index = port->index;
+ 	u32 rate_adapt;
+ 	int ret;
+ 
+ 	maps = &priv->maps[port->index];
+-	priv->interface = interface;
+ 	data = priv->data;
+-
+-	/* Apply Analog and Digital configuration for PCS */
+-	if (data->bringup) {
+-		ret = data->bringup(priv, index, interface);
+-		if (ret)
+-			return ret;
+-	}
+-
+-	/* Set final configuration for various modes */
+-	airoha_pcs_init(priv, index, interface);
+-
+-	/* Configure Interrupt for various modes */
+-	airoha_pcs_interrupt_init(priv, index, interface);
++	initialized = port->initialized && port->interface == interface;
++
++	if (!initialized) {
++		/* Apply Analog and Digital configuration for PCS */
++		if (data->bringup) {
++			ret = data->bringup(priv, index, interface);
++			if (ret)
++				return ret;
++		}
++
++		/* Set final configuration for various modes */
++		airoha_pcs_init(priv, index, interface);
++
++		/* Configure Interrupt for various modes */
++		airoha_pcs_interrupt_init(priv, index, interface);
++	}
+ 
+ 	rate_adapt = AIROHA_PCS_HSGMII_RATE_ADAPT_RX_EN |
+ 		     AIROHA_PCS_HSGMII_RATE_ADAPT_TX_EN;
+@@ -696,6 +811,14 @@
+ 				AIROHA_PCS_HSGMII_AN_SGMII_RESET_PHY);
+ 	}
+ 
++	if (interface == PHY_INTERFACE_MODE_USXGMII) {
++		int speed = READ_ONCE(port->usxgmii_speed);
++
++		if (speed != SPEED_UNKNOWN)
++			airoha_pcs_set_usxgmii_speed(maps, neg_mode,
++						     interface, speed);
++	}
++
+ 	/* Configure Flow Control on XFI */
+ 	regmap_update_bits(maps->pcs_mac, AIROHA_PCS_XFI_MAC_XFI_GIB_CFG,
+ 			   AIROHA_PCS_XFI_TX_FC_EN | AIROHA_PCS_XFI_RX_FC_EN,
+@@ -703,6 +826,9 @@
+ 				AIROHA_PCS_XFI_TX_FC_EN | AIROHA_PCS_XFI_RX_FC_EN :
+ 				0);
+ 
++	port->interface = interface;
++	port->initialized = true;
++
+ 	return 0;
+ }
+ 
+@@ -714,7 +840,7 @@
+ 
+ 	maps = &priv->maps[port->index];
+ 
+-	switch (priv->interface) {
++	switch (port->interface) {
+ 	case PHY_INTERFACE_MODE_SGMII:
+ 	case PHY_INTERFACE_MODE_1000BASEX:
+ 	case PHY_INTERFACE_MODE_2500BASEX:
+@@ -742,67 +868,33 @@
+ 	struct airoha_pcs_priv *priv = port->priv;
+ 	const struct airoha_pcs_match_data *data;
+ 	struct airoha_pcs_maps *maps;
++	int ret = 0;
+ 
+ 	maps = &priv->maps[port->index];
+ 	data = priv->data;
+ 
+-	if (neg_mode == PHYLINK_PCS_NEG_INBAND_ENABLED) {
+-		if (interface == PHY_INTERFACE_MODE_SGMII) {
+-			regmap_update_bits(maps->hsgmii_rate_adp,
+-					   AIROHA_PCS_HSGMII_RATE_ADAPT_CTRL_1,
+-					   AIROHA_PCS_HSGMII_RATE_ADAPT_RX_AFIFO_WR_THR |
+-					   AIROHA_PCS_HSGMII_RATE_ADAPT_RX_AFIFO_RD_THR,
+-					   FIELD_PREP(AIROHA_PCS_HSGMII_RATE_ADAPT_RX_AFIFO_WR_THR, 0x0) |
+-					   FIELD_PREP(AIROHA_PCS_HSGMII_RATE_ADAPT_RX_AFIFO_RD_THR, 0x0));
+-			udelay(1);
+-			regmap_update_bits(maps->hsgmii_rate_adp,
+-					   AIROHA_PCS_HSGMII_RATE_ADAPT_CTRL_1,
+-					   AIROHA_PCS_HSGMII_RATE_ADAPT_RX_AFIFO_WR_THR |
+-					   AIROHA_PCS_HSGMII_RATE_ADAPT_RX_AFIFO_RD_THR,
+-					   FIELD_PREP(AIROHA_PCS_HSGMII_RATE_ADAPT_RX_AFIFO_WR_THR, 0xf) |
+-					   FIELD_PREP(AIROHA_PCS_HSGMII_RATE_ADAPT_RX_AFIFO_RD_THR, 0x5));
+-		}
+-	} else {
+-		if (interface == PHY_INTERFACE_MODE_USXGMII ||
+-		    interface == PHY_INTERFACE_MODE_10GBASER) {
+-			u32 mode;
+-			u32 rate_adapt;
+-
+-			switch (speed) {
+-			case SPEED_10000:
+-				rate_adapt = AIROHA_PCS_HSGMII_RATE_ADPT_FORCE_RATE_ADAPT_MODE_10000;
+-				mode = AIROHA_PCS_USXGMII_MODE_10000;
+-				break;
+-			case SPEED_5000:
+-				rate_adapt = AIROHA_PCS_HSGMII_RATE_ADPT_FORCE_RATE_ADAPT_MODE_5000;
+-				mode = AIROHA_PCS_USXGMII_MODE_5000;
+-				break;
+-			case SPEED_2500:
+-				rate_adapt = AIROHA_PCS_HSGMII_RATE_ADPT_FORCE_RATE_ADAPT_MODE_2500;
+-				mode = AIROHA_PCS_USXGMII_MODE_2500;
+-				break;
+-			case SPEED_1000:
+-				rate_adapt = AIROHA_PCS_HSGMII_RATE_ADPT_FORCE_RATE_ADAPT_MODE_1000;
+-				mode = AIROHA_PCS_USXGMII_MODE_1000;
+-				break;
+-			case SPEED_100:
+-				rate_adapt = AIROHA_PCS_HSGMII_RATE_ADPT_FORCE_RATE_ADAPT_MODE_100;
+-				mode = AIROHA_PCS_USXGMII_MODE_100;
+-				break;
+-			}
+-
+-			/* Force USXGMII to selected speed */
+-			regmap_update_bits(maps->usxgmii_pcs, AIROHA_PCS_USXGMII_PCS_AN_CONTROL_7,
+-					   AIROHA_PCS_USXGMII_MODE, mode);
+-
+-			if (interface == PHY_INTERFACE_MODE_10GBASER)
+-				regmap_update_bits(maps->hsgmii_rate_adp, AIROHA_PCS_HSGMII_RATE_ADAPT_CTRL_11,
+-						   AIROHA_PCS_HSGMII_RATE_ADPT_FORCE_RATE_ADAPT_MODE_EN |
+-						   AIROHA_PCS_HSGMII_RATE_ADPT_FORCE_RATE_ADAPT_MODE,
+-						   AIROHA_PCS_HSGMII_RATE_ADPT_FORCE_RATE_ADAPT_MODE_EN |
+-						   rate_adapt);
+-		}
+-
++	if (neg_mode == PHYLINK_PCS_NEG_INBAND_ENABLED &&
++	    interface == PHY_INTERFACE_MODE_SGMII) {
++		regmap_update_bits(maps->hsgmii_rate_adp,
++				   AIROHA_PCS_HSGMII_RATE_ADAPT_CTRL_1,
++				   AIROHA_PCS_HSGMII_RATE_ADAPT_RX_AFIFO_WR_THR |
++				   AIROHA_PCS_HSGMII_RATE_ADAPT_RX_AFIFO_RD_THR,
++				   FIELD_PREP(AIROHA_PCS_HSGMII_RATE_ADAPT_RX_AFIFO_WR_THR, 0x0) |
++				   FIELD_PREP(AIROHA_PCS_HSGMII_RATE_ADAPT_RX_AFIFO_RD_THR, 0x0));
++		udelay(1);
++		regmap_update_bits(maps->hsgmii_rate_adp,
++				   AIROHA_PCS_HSGMII_RATE_ADAPT_CTRL_1,
++				   AIROHA_PCS_HSGMII_RATE_ADAPT_RX_AFIFO_WR_THR |
++				   AIROHA_PCS_HSGMII_RATE_ADAPT_RX_AFIFO_RD_THR,
++				   FIELD_PREP(AIROHA_PCS_HSGMII_RATE_ADAPT_RX_AFIFO_WR_THR, 0xf) |
++				   FIELD_PREP(AIROHA_PCS_HSGMII_RATE_ADAPT_RX_AFIFO_RD_THR, 0x5));
++	}
++
++	if (interface == PHY_INTERFACE_MODE_USXGMII ||
++	    interface == PHY_INTERFACE_MODE_10GBASER) {
++		ret = airoha_pcs_set_usxgmii_speed(maps, neg_mode, interface,
++						   speed);
++	} else if (neg_mode != PHYLINK_PCS_NEG_INBAND_ENABLED) {
+ 		if (interface == PHY_INTERFACE_MODE_SGMII ||
+ 		    interface == PHY_INTERFACE_MODE_1000BASEX) {
+ 			u32 force_speed;
+@@ -878,6 +970,11 @@
+ 		}
+ 	}
+ 
++	if (ret)
++		dev_warn_ratelimited(priv->dev,
++				     "unsupported %s speed %d\n",
++				     phy_modes(interface), speed);
++
+ 	if (data->link_up)
+ 		data->link_up(priv, port->index);
+ 
+@@ -887,6 +984,9 @@
+ 			  AIROHA_PCS_XFI_RXMBI_STOP |
+ 			  AIROHA_PCS_XFI_TXMPI_STOP |
+ 			  AIROHA_PCS_XFI_TXMBI_STOP);
++
++	if (interface == PHY_INTERFACE_MODE_USXGMII && !ret)
++		WRITE_ONCE(port->usxgmii_speed, speed);
+ }
+ 
+ static void airoha_pcs_link_down(struct phylink_pcs *pcs)
+@@ -896,6 +996,7 @@
+ 	struct airoha_pcs_maps *maps;
+ 
+ 	maps = &priv->maps[port->index];
++	WRITE_ONCE(port->usxgmii_speed, SPEED_UNKNOWN);
+ 
+ 	/* MPI MBI disable */
+ 	regmap_set_bits(maps->pcs_mac, AIROHA_PCS_XFI_MAC_XFI_GIB_CFG,
+@@ -913,6 +1014,8 @@
+ 	struct airoha_pcs_maps *maps;
+ 
+ 	maps = &priv->maps[port->index];
++	port->initialized = false;
++	WRITE_ONCE(port->usxgmii_speed, SPEED_UNKNOWN);
+ 
+ 	/* Select HSGMII or USXGMII in SCU regs */
+ 	airoha_pcs_setup_scu(priv, port->index, interface);
+@@ -975,6 +1078,7 @@
+ }
+ 
+ static const struct phylink_pcs_ops airoha_pcs_ops = {
++	.pcs_validate = airoha_pcs_validate,
+ 	.pcs_inband_caps = airoha_pcs_inband_caps,
+ 	.pcs_pre_config = airoha_pcs_pre_config,
+ 	.pcs_post_config = airoha_pcs_post_config,
+@@ -1336,6 +1440,7 @@
+ 
+ 		port->priv = priv;
+ 		port->index = index;
++		WRITE_ONCE(port->usxgmii_speed, SPEED_UNKNOWN);
+ 		port->pcs.poll = true;
+ 		port->pcs.ops = &airoha_pcs_ops;
+ 
+@@ -1376,7 +1481,6 @@
+ 	.usxgmii_ber_time_fixup = true,
+ 	.alloc_regmap_fields = an7581_pcs_alloc_regmap_fields,
+ 	.bringup = an7581_pcs_bringup,
+-	.link_up = an7581_pcs_phya_link_up,
+ 	.rxlock_workaround = an7581_pcs_rxlock_workaround,
+ };
+ 
+@@ -1387,7 +1491,6 @@
+ 	.usxgmii_ber_time_fixup = true,
+ 	.alloc_regmap_fields = an7581_pcs_alloc_regmap_fields,
+ 	.bringup = an7581_pcs_bringup,
+-	.link_up = an7581_pcs_phya_link_up,
+ };
+ 
+ static const struct airoha_pcs_match_data an7581_pcs_pcie = {
+@@ -1397,7 +1500,6 @@
+ 	.usxgmii_ber_time_fixup = true,
+ 	.alloc_regmap_fields = an7581_pcs_pcie_alloc_regmap_fields,
+ 	.bringup = an7581_pcs_bringup,
+-	.link_up = an7581_pcs_phya_link_up,
+ };
+ 
+ static const struct airoha_pcs_match_data an7581_pcs_usb = {
+--- a/drivers/net/pcs/airoha/pcs-airoha.h
++++ b/drivers/net/pcs/airoha/pcs-airoha.h
+@@ -1642,7 +1642,6 @@
+ struct airoha_pcs_priv {
+ 	struct device *dev;
+ 	const struct airoha_pcs_match_data *data;
+-	phy_interface_t interface;
+ 
+ 	struct airoha_pcs_port *ports;
+ 
+@@ -1665,6 +1664,9 @@
+ struct airoha_pcs_port {
+ 	struct airoha_pcs_priv *priv;
+ 	int index;
++	phy_interface_t interface;
++	bool initialized;
++	int usxgmii_speed;
+ 
+ 	struct phylink_pcs pcs;
+ };
+@@ -1695,7 +1697,6 @@
+ int an7581_pcs_usb_bringup(struct airoha_pcs_priv *priv,
+ 			   int index, phy_interface_t interface);
+ 
+-void an7581_pcs_phya_link_up(struct airoha_pcs_priv *priv, int index);
+ int an7581_pcs_rxlock_workaround(struct airoha_pcs_priv *priv, int index);
+ #else
+ static inline int an7581_pcs_alloc_regmap_fields(struct airoha_pcs_priv *priv)
+@@ -1718,11 +1719,6 @@
+ 					 int index, phy_interface_t interface)
+ {
+ 	return -EOPNOTSUPP;
+-}
+-
+-static inline void an7581_pcs_phya_link_up(struct airoha_pcs_priv *priv,
+-					   int index)
+-{
+ }
+ 
+ static inline int an7581_pcs_rxlock_workaround(struct airoha_pcs_priv *priv,
+--- a/drivers/net/pcs/airoha/pcs-an7581.c
++++ b/drivers/net/pcs/airoha/pcs-an7581.c
+@@ -3,6 +3,7 @@
+  * Copyright (c) 2024 AIROHA Inc
+  * Author: Christian Marangi <ansuelsmth@gmail.com>
+  */
++#include <linux/math.h>
+ #include <linux/phy/phy.h>
+ #include <linux/phylink.h>
+ #include <linux/regmap.h>
+@@ -244,8 +245,8 @@
+ 	[AN7581_PCS_TXPLL_SDM_HREN] = REG_FIELD(AIROHA_PCS_ANA_PXP_TXPLL_SDM_ORD, 16, 16),
+ 	[AN7581_PCS_TXPLL_SDM_OUT] = REG_FIELD(AIROHA_PCS_ANA_PXP_TXPLL_SDM_ORD, 8, 8),
+ 	[AN7581_PCS_TXPLL_SDM_ORD] = REG_FIELD(AIROHA_PCS_ANA_PXP_TXPLL_SDM_ORD, 0, 1),
+-	[AN7581_PCS_TXPLL_SSC_DELTA1] = REG_FIELD(AIROHA_PCS_ANA_PXP_TXPLL_SSC_DELTA1, 16, 31),
+-	[AN7581_PCS_TXPLL_SSC_DELTA] = REG_FIELD(AIROHA_PCS_ANA_PXP_TXPLL_SSC_DELTA1, 0, 15),
++	[AN7581_PCS_TXPLL_SSC_DELTA1] = REG_FIELD(AIROHA_PCS_ANA_PXP_TXPLL_SSC_DELTA1, 0, 15),
++	[AN7581_PCS_TXPLL_SSC_DELTA] = REG_FIELD(AIROHA_PCS_ANA_PXP_TXPLL_SSC_DELTA1, 16, 31),
+ 	[AN7581_PCS_TXPLL_SSC_TRI_EN] = REG_FIELD(AIROHA_PCS_ANA_PXP_TXPLL_SSC_EN, 16, 16),
+ 	[AN7581_PCS_TXPLL_SSC_PHASE_INI] = REG_FIELD(AIROHA_PCS_ANA_PXP_TXPLL_SSC_EN, 8, 8),
+ 	[AN7581_PCS_TXPLL_SSC_EN] = REG_FIELD(AIROHA_PCS_ANA_PXP_TXPLL_SSC_EN, 0, 0),
+@@ -410,8 +411,8 @@
+ 	[AN7581_PCS_TXPLL_SDM_HREN] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TXPLL_SDM_OUT, 8, 8),
+ 	[AN7581_PCS_TXPLL_SDM_OUT] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TXPLL_SDM_OUT, 0, 0),
+ 	[AN7581_PCS_TXPLL_SDM_ORD] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TXPLL_SDM_DI_LS, 24, 25),
+-	[AN7581_PCS_TXPLL_SSC_DELTA1] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TXPLL_SSC_DELTA1, 16, 31),
+-	[AN7581_PCS_TXPLL_SSC_DELTA] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TXPLL_SSC_DELTA1, 0, 15),
++	[AN7581_PCS_TXPLL_SSC_DELTA1] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TXPLL_SSC_DELTA1, 0, 15),
++	[AN7581_PCS_TXPLL_SSC_DELTA] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TXPLL_SSC_DELTA1, 16, 31),
+ 	[AN7581_PCS_TXPLL_SSC_TRI_EN] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TXPLL_SSC_EN, 16, 16),
+ 	[AN7581_PCS_TXPLL_SSC_PHASE_INI] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TXPLL_SSC_EN, 8, 8),
+ 	[AN7581_PCS_TXPLL_SSC_EN] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TXPLL_SSC_EN, 0, 0),
+@@ -442,8 +443,8 @@
+ 	[AN7581_PCS_TXPLL_TCL_AMP_GAIN] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TXPLL_SDM_OUT, 24, 26),
+ 	[AN7581_PCS_TXPLL_TCL_AMP_VREF] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TXPLL_TCL_AMP_VREF, 0, 4),
+ 	[AN7581_PCS_TXPLL_TCL_LPF_BW] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TXPLL_TCL_LPF_BW, 0, 2),
+-	[AN7581_PCS_TXPLL_TCL_LPF_EN] = REG_FIELD(AIROHA_PCS_ANA_PXP_TXPLL_TCL_LPF_EN, 0, 0),
+-	[AN7581_PCS_TXPLL_TCL_AMP_EN] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TXPLL_TCL_AMP_VREF, 24, 24),
++	[AN7581_PCS_TXPLL_TCL_LPF_EN] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TXPLL_TCL_AMP_VREF, 24, 24),
++	[AN7581_PCS_TXPLL_TCL_AMP_EN] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TXPLL_SDM_OUT, 16, 16),
+ 
+ 	[AN7581_PCS_TX_DMEDGEGEN_EN] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TX0_CKLDO_EN, 24, 24),
+ 	[AN7581_PCS_TX_CKLDO_EN] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TX0_CKLDO_EN, 0, 0),
+@@ -576,8 +577,8 @@
+ 	[AN7581_PCS_TXPLL_SDM_HREN] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TXPLL_SDM_OUT, 8, 8),
+ 	[AN7581_PCS_TXPLL_SDM_OUT] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TXPLL_SDM_OUT, 0, 0),
+ 	[AN7581_PCS_TXPLL_SDM_ORD] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TXPLL_SDM_DI_LS, 24, 25),
+-	[AN7581_PCS_TXPLL_SSC_DELTA1] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TXPLL_SSC_DELTA1, 16, 31),
+-	[AN7581_PCS_TXPLL_SSC_DELTA] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TXPLL_SSC_DELTA1, 0, 15),
++	[AN7581_PCS_TXPLL_SSC_DELTA1] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TXPLL_SSC_DELTA1, 0, 15),
++	[AN7581_PCS_TXPLL_SSC_DELTA] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TXPLL_SSC_DELTA1, 16, 31),
+ 	[AN7581_PCS_TXPLL_SSC_TRI_EN] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TXPLL_SSC_EN, 16, 16),
+ 	[AN7581_PCS_TXPLL_SSC_PHASE_INI] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TXPLL_SSC_EN, 8, 8),
+ 	[AN7581_PCS_TXPLL_SSC_EN] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TXPLL_SSC_EN, 0, 0),
+@@ -608,8 +609,8 @@
+ 	[AN7581_PCS_TXPLL_TCL_AMP_GAIN] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TXPLL_SDM_OUT, 24, 26),
+ 	[AN7581_PCS_TXPLL_TCL_AMP_VREF] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TXPLL_TCL_AMP_VREF, 0, 4),
+ 	[AN7581_PCS_TXPLL_TCL_LPF_BW] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TXPLL_TCL_LPF_BW, 0, 2),
+-	[AN7581_PCS_TXPLL_TCL_LPF_EN] = REG_FIELD(AIROHA_PCS_ANA_PXP_TXPLL_TCL_LPF_EN, 0, 0),
+-	[AN7581_PCS_TXPLL_TCL_AMP_EN] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TXPLL_TCL_AMP_VREF, 24, 24),
++	[AN7581_PCS_TXPLL_TCL_LPF_EN] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TXPLL_TCL_AMP_VREF, 24, 24),
++	[AN7581_PCS_TXPLL_TCL_AMP_EN] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TXPLL_SDM_OUT, 16, 16),
+ 
+ 	[AN7581_PCS_TX_DMEDGEGEN_EN] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TX1_CKLDO_EN, 24, 24),
+ 	[AN7581_PCS_TX_CKLDO_EN] = REG_FIELD(AIROHA_PCS_ANA_PXP_2L_TX1_CKLDO_EN, 0, 0),
+@@ -1498,7 +1499,7 @@
+ 		fl_out = an7581_pcs_apply_cdr_pr_idac(priv, index, cdr_pr_idac_tmp);
+ 
+ 		/* Use absolute values to find the closest one to target */
+-		fl_out_diff_new = abs(fl_out - target_fl_out);
++		fl_out_diff_new = abs_diff(fl_out, target_fl_out);
+ 		dev_dbg(priv->dev, "Tested CDR Pr Idac: %x Fl Out: %x Diff: %u\n",
+ 			cdr_pr_idac_tmp, fl_out, fl_out_diff_new);
+ 		if (fl_out_diff_new < fl_out_diff) {
+@@ -1520,7 +1521,7 @@
+ 	int prcal_search_bit;
+ 
+ 	fl_out = an7581_pcs_apply_cdr_pr_idac(priv, index, cdr_pr_idac);
+-	fl_out_diff = abs(fl_out - target_fl_out);
++	fl_out_diff = abs_diff(fl_out, target_fl_out);
+ 
+ 	/* Deadline search part.
+ 	 * We start from top bits to bottom as we progressively decrease the
+@@ -1534,7 +1535,7 @@
+ 		fl_out = an7581_pcs_apply_cdr_pr_idac(priv, index, cdr_pr_idac_tmp);
+ 
+ 		/* Use absolute values to find the closest one to target */
+-		fl_out_diff_new = abs(fl_out - target_fl_out);
++		fl_out_diff_new = abs_diff(fl_out, target_fl_out);
+ 		dev_dbg(priv->dev, "Tested CDR Pr Idac: %x Fl Out: %x Diff: %u\n",
+ 			cdr_pr_idac_tmp, fl_out, fl_out_diff_new);
+ 		if (fl_out_diff_new < fl_out_diff) {
+@@ -1564,7 +1565,7 @@
+ 		fl_out = an7581_pcs_apply_cdr_pr_idac(priv, index, cdr_pr_idac_tmp);
+ 
+ 		/* Use absolute values to find the closest one to target */
+-		fl_out_diff_new = abs(fl_out - target_fl_out);
++		fl_out_diff_new = abs_diff(fl_out, target_fl_out);
+ 		/* Assume we found the deadline when the new absolue signal difference
+ 		 * from target is greater than the previous and the difference is at
+ 		 * least 10% greater between the old and new value.
+@@ -1574,8 +1575,9 @@
+ 		 */
+ 		dev_dbg(priv->dev, "Tested CDR Pr Idac: %x Fl Out: %x Diff: %u\n",
+ 			cdr_pr_idac_tmp, fl_out, fl_out_diff_new);
+-		if (fl_out_diff_new > fl_out_diff &&
+-		    (abs(fl_out_diff_new - fl_out_diff) * 100) / fl_out_diff > 10) {
++		if (fl_out_diff_new > fl_out_diff && fl_out_diff &&
++		    (abs_diff(fl_out_diff_new, fl_out_diff) * 100) /
++		    fl_out_diff > 10) {
+ 			/* Exit early if we are already at the deadline */
+ 			if (prcal_search_bit == 0)
+ 				break;
+@@ -1708,7 +1710,7 @@
+ 						     target_fl_out, cdr_pr_idac_major);
+ 
+ 	fl_out = an7581_pcs_apply_cdr_pr_idac(priv, index, cdr_pr_idac);
+-	fl_out_diff = abs(fl_out - target_fl_out);
++	fl_out_diff = abs_diff(fl_out, target_fl_out);
+ 	if (fl_out_diff > 100) {
+ 		u32 pr_idac_major = FIELD_GET(AIROHA_PCS_PMA_FORCE_CDR_PR_IDAC_MAJOR,
+ 					      cdr_pr_idac_major);
+@@ -1728,7 +1730,7 @@
+ 
+ 			fl_out_tmp = an7581_pcs_apply_cdr_pr_idac(priv, index,
+ 								  cdr_pr_idac_tmp);
+-			fl_out_diff_tmp = abs(fl_out_tmp - target_fl_out);
++			fl_out_diff_tmp = abs_diff(fl_out_tmp, target_fl_out);
+ 			if (fl_out_diff_tmp < fl_out_diff) {
+ 				fl_out = fl_out_tmp;
+ 				fl_out_diff = fl_out_diff_tmp;
+@@ -1886,18 +1888,17 @@
+ 	 * If it's detected that the FreqDet module is not locked, retry
+ 	 * calibration. From observation on real hardware with a 10g SFP module,
+ 	 * it required a maximum of an additional calibration to actually make
+-	 * the FreqDet module to lock. Try 10 times before failing to handle
+-	 * really strange case.
++	 * the FreqDet module to lock. Attempt calibration up to
++	 * AIROHA_PCS_MAX_CALIBRATION_TRY times before failing to handle really
++	 * strange cases.
+ 	 */
+ 	regmap_read(pcs_pma, AIROHA_PCS_PMA_RX_FREQDET, &val);
+ 	if (!(val & AIROHA_PCS_PMA_FBCK_LOCK)) {
+-		if (calibration_try > AIROHA_PCS_MAX_CALIBRATION_TRY) {
+-			dev_err(priv->dev, "No FBCK Lock from FreqDet module after %d calibration try. PCS won't work.\n",
++		if (++calibration_try >= AIROHA_PCS_MAX_CALIBRATION_TRY) {
++			dev_err(priv->dev, "No FBCK Lock from FreqDet module after %d calibration tries. PCS won't work.\n",
+ 				AIROHA_PCS_MAX_CALIBRATION_TRY);
+ 			return -EIO;
+ 		}
+-
+-		calibration_try++;
+ 
+ 		dev_dbg(priv->dev, "No FBCK Lock from FreqDet module, retry calibration.\n");
+ 		goto retry_calibration;
+@@ -1989,20 +1990,6 @@
+ 	return 0;
+ }
+ 
+-void an7581_pcs_phya_link_up(struct airoha_pcs_priv *priv, int index)
+-{
+-	struct regmap *pcs_pma = priv->pcs_pma[index];
+-
+-	/* Reset TXPCS on link up */
+-	regmap_clear_bits(pcs_pma, AIROHA_PCS_PMA_SW_RST_SET,
+-			  AIROHA_PCS_PMA_SW_HSG_TXPCS_RST_N);
+-
+-	usleep_range(100, 200);
+-
+-	regmap_set_bits(pcs_pma, AIROHA_PCS_PMA_SW_RST_SET,
+-			AIROHA_PCS_PMA_SW_HSG_TXPCS_RST_N);
+-}
+-
+ static int __an7581_pcs_alloc_regmap_fields(struct airoha_pcs_priv *priv, int index,
+ 					    const struct reg_field *fields)
+ {
+--- a/drivers/net/phy/realtek/realtek_main.c
++++ b/drivers/net/phy/realtek/realtek_main.c
+@@ -3569,6 +3569,7 @@
+ 	phydev->duplex = DUPLEX_UNKNOWN;
+ 	phydev->pause = 0;
+ 	phydev->asym_pause = 0;
++	phydev->master_slave_state = MASTER_SLAVE_STATE_UNKNOWN;
+ 
+ 	ret = genphy_c45_read_link(phydev);
+ 	if (ret)
+@@ -3586,6 +3587,14 @@
+ 		mii_stat1000_mod_linkmode_lpa_t(phydev->lp_advertising, status);
+ 
+ 		phy_resolve_aneg_linkmode(phydev);
++		if (phydev->link) {
++			status = phy_read_mmd(phydev, MDIO_MMD_VEND2,
++					      RTL822X_VND2_C22_REG(RTL_PHYSR));
++			if (status < 0)
++				return status;
++
++			rtlgen_decode_physr(phydev, status);
++		}
+ 	} else {
+ 		ret = genphy_c45_read_pma(phydev);
+ 		if (ret < 0)

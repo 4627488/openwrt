@@ -57,6 +57,7 @@ jobs:
           142e52767e856011f3e4db8d0bb5208703adc82549ba35a4a4909bcac6aeb5ac  npu-memory.patch
           6be317edbbc20d1e903b685a1e5196fe87e24c3f998e0e59a2d05393f5faf44f  eht320.patch
           8433563ff3f09b7b1a3b34838a1bf68209e5a530289d4adcb7734c74c74ea076  900-flow.patch
+          59e30fd6706ccf10cbe5ebfa0170d19fa2f08b9d050dca6befe241de61054042  950-xr1710g-link.patch
           EOF
           )
           if [[ $(git rev-parse HEAD:package/kernel/mt76) == d8e65c6ddb26a0c3ff893989cfedc8e709b42306 &&
@@ -82,6 +83,15 @@ jobs:
             sed -i 's/^PKG_RELEASE:=1$/PKG_RELEASE:=2/' package/network/config/firewall4/Makefile
           else
             echo "::warning::Using upstream firewall defaults"
+          fi
+          if [[ $(git rev-parse HEAD:target/linux/generic/kernel-6.18 2>/dev/null || true) == 3d5f0e5bc295790a904c083a6dd4a49f0ab9d40f &&
+                $(git rev-parse HEAD:target/linux/airoha/patches-6.18) == 75a6429b756e4c9caac492b8361d5c0809077995 &&
+                $(git rev-parse HEAD:target/linux/generic/pending-6.18) == 7dea10911f347cf948ed6fcb02dcf8dc4fc0325f &&
+                $(git rev-parse HEAD:target/linux/generic/backport-6.18) == 023e61c4e73e7c9a0927239f18da681686db5154 ]]; then
+            install -Dm644 "$overlay/950-xr1710g-link.patch" target/linux/airoha/patches-6.18/950-xr1710g-link.patch
+            git add -f target/linux/airoha/patches-6.18/950-xr1710g-link.patch
+          else
+            echo "::warning::Kernel changed, using upstream PCS and PHY"
           fi
           git add -f package/kernel/mt76 package/kernel/mac80211 package/network/config/firewall4 package/network/config/wifi-scripts target/linux/airoha/dts
           git diff --cached > ../applied.patch
