@@ -1,0 +1,8 @@
+{
+	"admin/system/xrfan": {
+		"title": "Fan control",
+		"order": 65,
+		"action": { "type": "view", "path": "xrfan" },
+		"depends": { "acl": [ "luci-app-xr1710g-fan" ] }
+	}
+}

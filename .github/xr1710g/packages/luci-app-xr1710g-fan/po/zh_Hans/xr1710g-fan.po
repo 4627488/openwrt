@@ -1,0 +1,26 @@
+msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Fan control"
+msgstr "风扇控制"
+
+msgid "Automatic cooling"
+msgstr "自动温控"
+
+msgid "OpenWrt default"
+msgstr "OpenWrt 默认"
+
+msgid "Quiet (full speed at 85 °C)"
+msgstr "静音（85 °C 全速）"
+
+msgid "Performance (full speed at 75 °C)"
+msgstr "性能（75 °C 全速）"
+
+msgid "Automatic"
+msgstr "自动"
+
+msgid "Manual"
+msgstr "手动"
+
+msgid "Sensor unavailable"
+msgstr "无法读取传感器"

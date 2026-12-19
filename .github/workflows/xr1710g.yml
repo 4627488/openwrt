@@ -1,6 +1,11 @@
 name: XR1710G
 on:
   workflow_dispatch:
+    inputs:
+      stock_drivers:
+        description: Use upstream drivers and network defaults with LuCI extensions
+        type: boolean
+        default: false
   schedule:
     - cron: '17 19 * * 6'
 
@@ -44,6 +49,7 @@ jobs:
           path: overlay
       - name: OpenWrt
         env:
+          STOCK: ${{ inputs.stock_drivers || false }}
           REV: ${{ needs.sync.outputs.revision }}
         run: |
           set -euo pipefail
@@ -51,50 +57,8 @@ jobs:
           cd source
           git checkout --detach "$REV"
           overlay=../overlay/.github/xr1710g
-          (cd "$overlay" && sha256sum -c - <<'EOF'
-          05187b341a68588a0490465bccab8780160dfb50b4effbc12949f433f5d7e01c  999-xr1710g.patch
-          a2cd9dd13c612c46e57e84cafe1c920ea162be7aa442b1cb9c06cfe5d3606065  411-xr1710g.patch
-          142e52767e856011f3e4db8d0bb5208703adc82549ba35a4a4909bcac6aeb5ac  npu-memory.patch
-          6be317edbbc20d1e903b685a1e5196fe87e24c3f998e0e59a2d05393f5faf44f  eht320.patch
-          8433563ff3f09b7b1a3b34838a1bf68209e5a530289d4adcb7734c74c74ea076  900-flow.patch
-          59e30fd6706ccf10cbe5ebfa0170d19fa2f08b9d050dca6befe241de61054042  950-xr1710g-link.patch
-          EOF
-          )
-          if [[ $(git rev-parse HEAD:package/kernel/mt76) == d8e65c6ddb26a0c3ff893989cfedc8e709b42306 &&
-                $(git rev-parse HEAD:package/kernel/mac80211) == 62557bfb7f5656a40a82d30a70ad1b79b22f5548 &&
-                $(git rev-parse HEAD:target/linux/airoha/dts) == 3bc41510aa4017e614c6e95a40f4f8cd2e7960f9 ]]; then
-            git apply "$overlay/npu-memory.patch"
-            install -Dm644 "$overlay/999-xr1710g.patch" package/kernel/mt76/patches/999-xr1710g.patch
-            install -Dm644 "$overlay/411-xr1710g.patch" package/kernel/mac80211/patches/subsys/411-xr1710g.patch
-            sed -i 's/^PKG_RELEASE:=1$/PKG_RELEASE:=3/' package/kernel/mt76/Makefile
-            sed -i 's/^PKG_RELEASE:=22$/PKG_RELEASE:=23/' package/kernel/mac80211/Makefile
-            echo "DRIVER=mt76-npu" >> "$GITHUB_ENV"
-          else
-            echo "::warning::Wireless stack or DTS changed, using upstream driver pending review"
-            echo "DRIVER=upstream" >> "$GITHUB_ENV"
-          fi
-          if [[ $(git rev-parse HEAD:package/network/config/wifi-scripts) == 645393042644b431595a367c666fc063418b7bf0 ]]; then
-            git apply "$overlay/eht320.patch"
-          else
-            echo "::warning::Using upstream Wi-Fi defaults"
-          fi
-          if [[ $(git rev-parse HEAD:package/network/config/firewall4/Makefile) == 0987281714b3f53743215436550decfffc5c2a2f ]]; then
-            install -Dm644 "$overlay/900-flow.patch" package/network/config/firewall4/patches/900-flow.patch
-            sed -i 's/^PKG_RELEASE:=1$/PKG_RELEASE:=2/' package/network/config/firewall4/Makefile
-          else
-            echo "::warning::Using upstream firewall defaults"
-          fi
-          if [[ $(git rev-parse HEAD:target/linux/generic/kernel-6.18 2>/dev/null || true) == 3d5f0e5bc295790a904c083a6dd4a49f0ab9d40f &&
-                $(git rev-parse HEAD:target/linux/airoha/patches-6.18) == 75a6429b756e4c9caac492b8361d5c0809077995 &&
-                $(git rev-parse HEAD:target/linux/generic/pending-6.18) == 7dea10911f347cf948ed6fcb02dcf8dc4fc0325f &&
-                $(git rev-parse HEAD:target/linux/generic/backport-6.18) == 023e61c4e73e7c9a0927239f18da681686db5154 ]]; then
-            install -Dm644 "$overlay/950-xr1710g-link.patch" target/linux/airoha/patches-6.18/950-xr1710g-link.patch
-            git add -f target/linux/airoha/patches-6.18/950-xr1710g-link.patch
-          else
-            echo "::warning::Kernel changed, using upstream PCS and PHY"
-          fi
-          git add -f package/kernel/mt76 package/kernel/mac80211 package/network/config/firewall4 package/network/config/wifi-scripts target/linux/airoha/dts
-          git diff --cached > ../applied.patch
+          (cd "$overlay" && sha256sum -c SHA256SUMS)
+          bash "$overlay/apply.sh" drivers "$STOCK" | tee ../features.buildinfo
       - name: Dependencies
         run: |
           sudo apt-get update
@@ -105,6 +69,8 @@ jobs:
           set -euo pipefail
           ./scripts/feeds update -a
           ./scripts/feeds install -a
+          bash ../overlay/.github/xr1710g/apply.sh packages | tee -a ../features.buildinfo
+          git diff --cached --binary > ../applied.patch
           cat > .config <<'EOF'
           CONFIG_TARGET_airoha=y
           CONFIG_TARGET_airoha_an7581=y
@@ -115,9 +81,16 @@ jobs:
           CONFIG_PACKAGE_iperf3=y
           CONFIG_TARGET_ROOTFS_SQUASHFS=y
           EOF
+          apps=$(sed -n 's/^\(luci-app-[a-z0-9-]*\)=.*/\1/p' ../features.buildinfo)
+          for app in $apps; do
+            echo "CONFIG_PACKAGE_$app=y" >> .config
+          done
           make defconfig
           for key in TARGET_airoha_an7581_DEVICE_gemtek_xr1710g-ubi PACKAGE_kmod-mt7996e PACKAGE_luci-ssl PACKAGE_iperf3 PACKAGE_ethtool-full; do
             grep -Fx "CONFIG_$key=y" .config
+          done
+          for app in $apps; do
+            grep -Fx "CONFIG_PACKAGE_$app=y" .config
           done
           df -h .
       - name: Compile
@@ -134,7 +107,10 @@ jobs:
           cp "$dir"/*gemtek_xr1710g-ubi*sysupgrade.itb "$dir"/*.manifest "$dir"/*.buildinfo ../images/
           git rev-parse HEAD > ../images/upstream.commit
           echo "$GITHUB_SHA" > ../images/overlay.commit
-          cp ../applied.patch ../images/
+          cp ../applied.patch ../features.buildinfo ../images/
+          for app in $(sed -n 's/^\(luci-app-[a-z0-9-]*\)=.*/\1/p' ../features.buildinfo); do
+            grep -F "$app " ../images/*.manifest
+          done
           cd ../images
           sha256sum * > sha256sums
           sha256sum -c sha256sums

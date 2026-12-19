@@ -1,0 +1,57 @@
+#!/bin/sh /etc/rc.common
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Presets from naoki66/luci-app-airoha@9263b4a64c5a76e51e9cafc88b5df432feec5ed4
+
+START=99
+USE_PROCD=1
+
+service_triggers() {
+	procd_add_reload_trigger xrfan
+}
+
+write_curve() {
+	local point=1 temp
+	for temp in "$1" "$2" "$3" "$4" "$5"; do
+		echo "$((temp * 1000))" > "$chip/pwm1_auto_point$point"_temp || return 1
+		point=$((point + 1))
+	done
+	shift 5
+	point=1
+	for duty in "$@"; do
+		echo "$duty" > "$chip/pwm1_auto_point$point"_pwm || return 1
+		point=$((point + 1))
+	done
+}
+
+start_service() {
+	local chip profile
+	[ "$(board_name)" = gemtek,xr1710g-ubi ] || return 0
+	config_load xrfan
+	config_get profile settings profile stock
+	for chip in /sys/class/hwmon/hwmon*; do
+		[ "$(cat "$chip/name" 2>/dev/null)" = nct7802 ] || continue
+		case "$profile" in
+			stock)
+				# S99airoha_fan owns the upstream boot curve.
+				[ "$1" = boot ] || /etc/init.d/airoha_fan boot
+				return $?
+				;;
+			quiet) set -- 45 55 65 75 85 54 69 95 199 ;;
+			performance) set -- 35 45 55 65 75 69 95 150 199 ;;
+			*) return 1 ;;
+		esac
+		echo 1 > "$chip/pwm1_enable" || return 1
+		if echo 255 > "$chip/pwm1" && write_curve "$@" &&
+		   echo 2 > "$chip/pwm1_enable"; then
+			return 0
+		fi
+		logger -t xrfan "Curve update failed, requesting full speed"
+		echo 255 > "$chip/pwm1"
+		return 1
+	done
+	return 1
+}
+
+boot() {
+	start boot
+}
