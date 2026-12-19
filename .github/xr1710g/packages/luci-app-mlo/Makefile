@@ -4,7 +4,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-mlo
 PKG_VERSION:=1.0.0
-PKG_RELEASE:=2
+PKG_RELEASE:=3
 PKG_LICENSE:=Apache-2.0
 PKG_MAINTAINER:=YYH2913
 
@@ -16,4 +16,4 @@ LUCI_DEPENDS:=+luci-base +luci-mod-network
 
 include $(TOPDIR)/feeds/luci/luci.mk
 
-# call BuildPackage - luci.mk handles install, i18n, and postinst automatically
+# call BuildPackage - OpenWrt buildroot signature

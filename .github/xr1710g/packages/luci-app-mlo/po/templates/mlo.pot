@@ -1,132 +1,117 @@
 msgid ""
 msgstr "Content-Type: text/plain; charset=UTF-8"
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:203
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:273
 msgid "%d MLO interface(s) override the auto-generated MLD ifname."
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:197
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:267
 msgid "%d MLO interface(s) still have fewer than two radios selected."
 msgstr ""
 
 #: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:693
-msgid "802.11s mesh backhaul interfaces are hidden on this page. Manage them from Network - Wireless."
+msgid ""
+"802.11s mesh backhaul interfaces are hidden on this page. Manage them from "
+"Network - Wireless."
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:529
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:606
 msgid "802.11w Management Frame Protection"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:369
-msgid ""
-"A dedicated editor for OpenWrt Multi-Link Operation. Compared with the stock "
-"Wireless page, this view can manage multi-radio <code>device</code> lists, "
-"show MLD runtime state, and prefill safer MLO defaults."
-msgstr ""
-
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:278
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:344
 msgid "AP MLO is usually paired with WPA3-SAE or OWE"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:461
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:527
 msgid "Access Point"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:337
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:396
 msgid "Active"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:237
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:303
 msgid "Active MLD ifnames"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:378
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:434
 msgid "Add MLO-ready interface"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:447
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:513
 msgid "Advanced"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:392
-msgid ""
-"At least two configured radios are required before an MLO interface can be "
-"created."
-msgstr ""
-
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:485
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:552
 msgid "Attached network(s)"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:553
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:630
 msgid "BSSID"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:462
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:528
 msgid "Client"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:234
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:459
+msgid "Configure at least two Wi-Fi 7 radios before creating an MLO interface."
+msgstr ""
+
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:300
 msgid "Configured radios"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:281
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:347
 msgid "Custom ifname overrides the default ap-mldX / sta-mldX naming"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:290
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:314
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:530
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:355
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:375
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:607
 msgid "Disabled"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:573
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:650
 msgid "Disassociate on low ACK"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:373
-msgid ""
-"Edit all wireless interfaces here. The dedicated overview columns help "
-"identify which sections are already MLO-ready and which ones still need "
-"runtime or security cleanup."
-msgstr ""
-
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:379
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:435
 msgid "Edit wireless interface"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:455
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:521
 msgid "Enable MLO"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:567
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:644
 msgid "Enable OCV"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:563
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:640
 msgid "Enable U-APSD"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:558
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:635
 msgid "Enable WDS / 4-address mode"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:290
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:449
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:355
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:515
 msgid "Enabled"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:500
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:570
 msgid "Encryption"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:501
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:571
 msgid ""
-"For AP MLO, WPA3-SAE with Management Frame Protection set to Required is the "
-"most compatible starting point in this tree."
+"For MLO access points, use WPA3-SAE and require management frame protection."
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:445
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:511
 msgid "General"
 msgstr ""
 
@@ -134,252 +119,249 @@ msgstr ""
 msgid "Grant access to LuCI app MLO"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:496
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:566
 msgid "Hide SSID"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:542
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:619
 msgid "Interface name"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:486
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:553
 msgid ""
 "Logical network names from <code>/etc/config/network</code>, for example "
 "<code>lan</code>."
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:548
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:625
 msgid "MAC address"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:338
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:397
 msgid "MLD runtime"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:288
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:353
 #: luci-app-mlo/root/usr/share/luci/menu.d/luci-app-mlo.json:3
 msgid "MLO"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:228
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:296
 msgid "MLO Overview"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:200
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:270
 msgid ""
 "MLO is configured, but no active runtime MLD interface is currently reported."
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:480
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:547
 msgid "MLO requires at least two radio devices"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:236
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:302
 msgid "MLO-enabled"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:460
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:526
 msgid "Mode"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:275
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:341
 msgid "Needs at least two radios"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:299
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:361
 msgid "Networks"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:194
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:264
 msgid "No MLO-enabled wireless interface is configured yet."
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:325
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:385
 msgid "No active interface was reported yet"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:507
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:577
 msgid "No encryption"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:324
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:384
 msgid "No runtime state"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:192
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:262
 msgid "No wireless interfaces are configured yet."
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:506
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:576
 msgid "OWE"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:189
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:259
 msgid "Only one radio is configured. MLO needs at least two radios."
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:531
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:608
 msgid "Optional"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:549
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:626
 msgid "Optional override for the generated interface MAC address."
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:543
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:620
 msgid ""
 "Optional override. Leave empty to use auto-generated names such as <code>ap-"
 "mld0</code> or <code>sta-mld0</code>."
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:511
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:587
 msgid "Passphrase"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:524
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:601
 msgid "Passphrase is required for the selected encryption"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:337
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:396
 msgid "Present"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:433
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:499
 msgid "Profile"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:248
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:314
 msgid "Quick Add AP MLO"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:255
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:321
 msgid "Quick Add STA MLO"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:466
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:532
 msgid "Radio devices"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:293
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:358
 msgid "Radios"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:262
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:328
 msgid "Refresh Runtime Status"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:532
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:609
 msgid "Required"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:439
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:505
 msgid "Runtime"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:222
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:290
 msgid ""
 "Runtime detection looks healthy. Auto-generated MLD names appear as <code>ap-"
 "mldX</code> or <code>sta-mldX</code>."
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:341
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:400
 msgid "Runtime radios"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:292
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:491
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:357
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:560
 msgid "SSID"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:327
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:387
 msgid "Save & Apply, then verify driver support if this persists"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:315
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:376
 msgid "Section is disabled in UCI"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:300
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:446
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:362
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:512
 msgid "Security"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:477
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:581
+msgid "Select WPA3-SAE, WPA2/WPA3 mixed or OWE for MLO."
+msgstr ""
+
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:544
 msgid "Select at least one radio device"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:467
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:533
 msgid "Select one radio for normal Wi-Fi, or two or more radios for MLO."
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:288
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:353
 msgid "Single-link"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:342
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:401
 msgid "Stations"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:230
-msgid ""
-"This page is focused on backend MLO settings and runtime visibility. It "
-"complements the stock Wireless page by handling multi-radio <code>device</"
-"code> lists directly."
-msgstr ""
-
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:505
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:575
 msgid "WPA/WPA2 mixed PSK"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:504
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:574
 msgid "WPA2-PSK"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:503
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:573
 msgid "WPA2/WPA3 mixed"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:502
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:572
 msgid "WPA3-SAE"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:456
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:522
 msgid ""
 "When enabled, this <code>wifi-iface</code> spans multiple radios through a "
 "multi-value <code>device</code> list."
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:368
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:427
 msgid "Wi-Fi MLO"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:372
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:429
 msgid "Wireless Interfaces"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:235
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:301
 msgid "Wireless interfaces"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:56
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:64
 msgid "channel %s"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:340
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:399
 msgid "ifname"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:237
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:298
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:299
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:303
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:360
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:361
 msgid "none"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:340
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:399
 msgid "unknown"
 msgstr ""
 
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:292
-#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:300
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:357
+#: luci-app-mlo/htdocs/luci-static/resources/view/mlo.js:362
 msgid "unset"
 msgstr ""

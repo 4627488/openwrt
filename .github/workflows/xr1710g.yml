@@ -69,6 +69,14 @@ jobs:
           set -euo pipefail
           ./scripts/feeds update -a
           ./scripts/feeds install -a
+          for pkg in ../overlay/.github/xr1710g/packages/*; do
+            grep -q 'call BuildPackage' "$pkg/Makefile"
+            perl feeds/luci/build/i18n-scan.pl "$pkg" > tmp/xr1710g.pot
+            for po in "$pkg"/po/*/*.po; do
+              msgfmt --check-format -o /dev/null "$po"
+              msgcmp "$po" tmp/xr1710g.pot
+            done
+          done
           bash ../overlay/.github/xr1710g/apply.sh packages | tee -a ../features.buildinfo
           git diff --cached --binary > ../applied.patch
           cat > .config <<'EOF'
@@ -81,17 +89,22 @@ jobs:
           CONFIG_PACKAGE_iperf3=y
           CONFIG_TARGET_ROOTFS_SQUASHFS=y
           EOF
-          apps=$(sed -n 's/^\(luci-app-[a-z0-9-]*\)=.*/\1/p' ../features.buildinfo)
-          for app in $apps; do
-            echo "CONFIG_PACKAGE_$app=y" >> .config
-          done
+          while IFS='=' read -r name source; do
+            [[ $name == luci-app-* ]] || continue
+            echo "$name"
+            if [[ $source == local ]]; then
+              echo "luci-i18n-${name#luci-app-}-zh-cn"
+            fi
+          done < ../features.buildinfo > ../extensions.list
+          printf '%s\n' luci-mod-dashboard luci-i18n-dashboard-zh-cn >> ../extensions.list
+          sed 's/^/CONFIG_PACKAGE_/;s/$/=y/' ../extensions.list >> .config
           make defconfig
           for key in TARGET_airoha_an7581_DEVICE_gemtek_xr1710g-ubi PACKAGE_kmod-mt7996e PACKAGE_luci-ssl PACKAGE_iperf3 PACKAGE_ethtool-full; do
             grep -Fx "CONFIG_$key=y" .config
           done
-          for app in $apps; do
+          while read -r app; do
             grep -Fx "CONFIG_PACKAGE_$app=y" .config
-          done
+          done < ../extensions.list
           df -h .
       - name: Compile
         working-directory: source
@@ -108,9 +121,9 @@ jobs:
           git rev-parse HEAD > ../images/upstream.commit
           echo "$GITHUB_SHA" > ../images/overlay.commit
           cp ../applied.patch ../features.buildinfo ../images/
-          for app in $(sed -n 's/^\(luci-app-[a-z0-9-]*\)=.*/\1/p' ../features.buildinfo); do
-            grep -F "$app " ../images/*.manifest
-          done
+          while read -r app; do
+            grep -F "$app - " ../images/*.manifest
+          done < ../extensions.list
           cd ../images
           sha256sum * > sha256sums
           sha256sum -c sha256sums

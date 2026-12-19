@@ -20,7 +20,7 @@ if [[ $1 == packages ]]; then
     mkdir -p "$dst"
     cp -R "$overlay/packages/$name/." "$dst/"
     if [[ $name == luci-app-xr1710g-fan ]]; then
-      chmod 0755 "$dst/root/etc/init.d/xrfan" "$dst/root/usr/libexec/rpcd/xr1710g.fan"
+      chmod 0755 "$dst/root/etc/init.d/xrfan"
     fi
     git add -f "$dst"
     echo "$name=local"

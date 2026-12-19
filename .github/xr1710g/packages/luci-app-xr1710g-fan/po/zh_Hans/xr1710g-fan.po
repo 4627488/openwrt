@@ -1,26 +1,37 @@
 msgid ""
-msgstr "Content-Type: text/plain; charset=UTF-8\n"
+msgstr ""
+"Project-Id-Version: luci-app-xr1710g-fan\n"
+"Language: zh_Hans\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
 
-msgid "Fan control"
-msgstr "风扇控制"
-
+#: luci-app-xr1710g-fan/htdocs/luci-static/resources/view/xrfan.js:14
 msgid "Automatic cooling"
 msgstr "自动温控"
 
+#: luci-app-xr1710g-fan/root/usr/share/rpcd/acl.d/luci-app-xr1710g-fan.json:3
+msgid "Configure XR1710G automatic cooling"
+msgstr "配置 XR1710G 自动温控"
+
+#: luci-app-xr1710g-fan/htdocs/luci-static/resources/view/xrfan.js:12
+#: luci-app-xr1710g-fan/root/usr/share/luci/menu.d/luci-app-xr1710g-fan.json:3
+msgid "Fan control"
+msgstr "风扇控制"
+
+#: luci-app-xr1710g-fan/htdocs/luci-static/resources/view/xrfan.js:15
 msgid "OpenWrt default"
 msgstr "OpenWrt 默认"
 
-msgid "Quiet (full speed at 85 °C)"
-msgstr "静音（85 °C 全速）"
-
+#: luci-app-xr1710g-fan/htdocs/luci-static/resources/view/xrfan.js:17
 msgid "Performance (full speed at 75 °C)"
 msgstr "性能（75 °C 全速）"
 
-msgid "Automatic"
-msgstr "自动"
+#: luci-app-xr1710g-fan/htdocs/luci-static/resources/view/xrfan.js:16
+msgid "Quiet (full speed at 85 °C)"
+msgstr "静音（85 °C 全速）"
 
-msgid "Manual"
-msgstr "手动"
-
-msgid "Sensor unavailable"
-msgstr "无法读取传感器"
+#: luci-app-xr1710g-fan/htdocs/luci-static/resources/view/xrfan.js:23
+msgid "View temperatures and fan speeds on the dashboard"
+msgstr "在仪表板查看温度和风扇转速"

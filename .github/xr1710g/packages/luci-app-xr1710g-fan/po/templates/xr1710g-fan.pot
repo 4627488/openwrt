@@ -1,0 +1,31 @@
+msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8"
+
+#: luci-app-xr1710g-fan/htdocs/luci-static/resources/view/xrfan.js:14
+msgid "Automatic cooling"
+msgstr ""
+
+#: luci-app-xr1710g-fan/root/usr/share/rpcd/acl.d/luci-app-xr1710g-fan.json:3
+msgid "Configure XR1710G automatic cooling"
+msgstr ""
+
+#: luci-app-xr1710g-fan/htdocs/luci-static/resources/view/xrfan.js:12
+#: luci-app-xr1710g-fan/root/usr/share/luci/menu.d/luci-app-xr1710g-fan.json:3
+msgid "Fan control"
+msgstr ""
+
+#: luci-app-xr1710g-fan/htdocs/luci-static/resources/view/xrfan.js:15
+msgid "OpenWrt default"
+msgstr ""
+
+#: luci-app-xr1710g-fan/htdocs/luci-static/resources/view/xrfan.js:17
+msgid "Performance (full speed at 75 °C)"
+msgstr ""
+
+#: luci-app-xr1710g-fan/htdocs/luci-static/resources/view/xrfan.js:16
+msgid "Quiet (full speed at 85 °C)"
+msgstr ""
+
+#: luci-app-xr1710g-fan/htdocs/luci-static/resources/view/xrfan.js:23
+msgid "View temperatures and fan speeds on the dashboard"
+msgstr ""

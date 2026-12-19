@@ -2,7 +2,6 @@
 	"luci-app-xr1710g-fan": {
 		"description": "Configure XR1710G automatic cooling",
 		"read": {
-			"ubus": { "xr1710g.fan": [ "status" ] },
 			"uci": [ "xrfan" ]
 		},
 		"write": { "uci": [ "xrfan" ] }
