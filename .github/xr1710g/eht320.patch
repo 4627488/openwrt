@@ -1,0 +1,23 @@
+--- a/package/network/config/wifi-scripts/files-ucode/usr/share/ucode/wifi/hostapd.uc
++++ b/package/network/config/wifi-scripts/files-ucode/usr/share/ucode/wifi/hostapd.uc
+@@ -140,6 +140,9 @@
+ }
+ 
+ function device_htmode_append(config) {
++	if (config.band == '6g' && config.htmode == 'EHT320' && config.tx_burst == null)
++		set_default(config, 'tx_queue_data2_burst', '6.0');
++
+ 	config.channel_offset = config.band == '6g' ? 1 : 0;
+ 
+ 	/* 802.11n */
+--- a/package/network/config/wifi-scripts/Makefile
++++ b/package/network/config/wifi-scripts/Makefile
+@@ -9,7 +9,7 @@
+ 
+ PKG_NAME:=wifi-scripts
+ PKG_VERSION:=1.0
+-PKG_RELEASE:=7
++PKG_RELEASE:=8
+ PKG_LICENSE:=GPL-2.0
+ 
+ PKG_MAINTAINER:=Felix Fietkau <nbd@nbd.name>

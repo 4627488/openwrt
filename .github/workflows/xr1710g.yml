@@ -6,7 +6,7 @@ on:
 
 permissions:
   contents: read
-concurrency: xr1710g
+concurrency: xr1710g-v2
 
 jobs:
   sync:
@@ -50,16 +50,41 @@ jobs:
           git clone --filter=blob:none --single-branch --no-tags -b main https://github.com/openwrt/openwrt.git source
           cd source
           git checkout --detach "$REV"
-          file=../overlay/.github/xr1710g/999-npu-rx.patch
-          echo "284c2be4657903ec117c402e1c550fa1c314a5cb9cb0f7ad008cd58673617303  $file" | sha256sum -c
-          if [[ $(git rev-parse HEAD:package/kernel/mt76) == d8e65c6ddb26a0c3ff893989cfedc8e709b42306 ]]; then
-            install -Dm644 "$file" package/kernel/mt76/patches/999-npu-rx.patch
-            sed -i 's/^PKG_RELEASE:=1$/PKG_RELEASE:=2/' package/kernel/mt76/Makefile
-            echo "DRIVER=mt76-rx" >> "$GITHUB_ENV"
+          overlay=../overlay/.github/xr1710g
+          (cd "$overlay" && sha256sum -c - <<'EOF'
+          05187b341a68588a0490465bccab8780160dfb50b4effbc12949f433f5d7e01c  999-xr1710g.patch
+          a2cd9dd13c612c46e57e84cafe1c920ea162be7aa442b1cb9c06cfe5d3606065  411-xr1710g.patch
+          142e52767e856011f3e4db8d0bb5208703adc82549ba35a4a4909bcac6aeb5ac  npu-memory.patch
+          6be317edbbc20d1e903b685a1e5196fe87e24c3f998e0e59a2d05393f5faf44f  eht320.patch
+          8433563ff3f09b7b1a3b34838a1bf68209e5a530289d4adcb7734c74c74ea076  900-flow.patch
+          EOF
+          )
+          if [[ $(git rev-parse HEAD:package/kernel/mt76) == d8e65c6ddb26a0c3ff893989cfedc8e709b42306 &&
+                $(git rev-parse HEAD:package/kernel/mac80211) == 62557bfb7f5656a40a82d30a70ad1b79b22f5548 &&
+                $(git rev-parse HEAD:target/linux/airoha/dts) == 3bc41510aa4017e614c6e95a40f4f8cd2e7960f9 ]]; then
+            git apply "$overlay/npu-memory.patch"
+            install -Dm644 "$overlay/999-xr1710g.patch" package/kernel/mt76/patches/999-xr1710g.patch
+            install -Dm644 "$overlay/411-xr1710g.patch" package/kernel/mac80211/patches/subsys/411-xr1710g.patch
+            sed -i 's/^PKG_RELEASE:=1$/PKG_RELEASE:=3/' package/kernel/mt76/Makefile
+            sed -i 's/^PKG_RELEASE:=22$/PKG_RELEASE:=23/' package/kernel/mac80211/Makefile
+            echo "DRIVER=mt76-npu" >> "$GITHUB_ENV"
           else
-            echo "::warning::mt76 changed, using upstream driver pending review"
+            echo "::warning::Wireless stack or DTS changed, using upstream driver pending review"
             echo "DRIVER=upstream" >> "$GITHUB_ENV"
           fi
+          if [[ $(git rev-parse HEAD:package/network/config/wifi-scripts) == 645393042644b431595a367c666fc063418b7bf0 ]]; then
+            git apply "$overlay/eht320.patch"
+          else
+            echo "::warning::Using upstream Wi-Fi defaults"
+          fi
+          if [[ $(git rev-parse HEAD:package/network/config/firewall4/Makefile) == 0987281714b3f53743215436550decfffc5c2a2f ]]; then
+            install -Dm644 "$overlay/900-flow.patch" package/network/config/firewall4/patches/900-flow.patch
+            sed -i 's/^PKG_RELEASE:=1$/PKG_RELEASE:=2/' package/network/config/firewall4/Makefile
+          else
+            echo "::warning::Using upstream firewall defaults"
+          fi
+          git add -f package/kernel/mt76 package/kernel/mac80211 package/network/config/firewall4 package/network/config/wifi-scripts target/linux/airoha/dts
+          git diff --cached > ../applied.patch
       - name: Dependencies
         run: |
           sudo apt-get update
@@ -99,9 +124,7 @@ jobs:
           cp "$dir"/*gemtek_xr1710g-ubi*sysupgrade.itb "$dir"/*.manifest "$dir"/*.buildinfo ../images/
           git rev-parse HEAD > ../images/upstream.commit
           echo "$GITHUB_SHA" > ../images/overlay.commit
-          if [[ "$DRIVER" == mt76-rx ]]; then
-            cp package/kernel/mt76/patches/999-npu-rx.patch ../images/
-          fi
+          cp ../applied.patch ../images/
           cd ../images
           sha256sum * > sha256sums
           sha256sum -c sha256sums
