@@ -1,0 +1,11 @@
+{
+	"luci-app-acme-broker": {
+		"description": "Manage DNS challenge authorizations",
+		"read": {
+			"uci": [ "acmebroker" ],
+			"ubus": { "file": [ "read" ] },
+			"file": { "/tmp/acmebroker.json": [ "read" ] }
+		},
+		"write": { "uci": [ "acmebroker" ] }
+	}
+}

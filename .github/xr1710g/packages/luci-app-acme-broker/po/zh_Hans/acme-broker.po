@@ -1,0 +1,141 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: luci-app-acme-broker\n"
+"PO-Revision-Date: 2026-04-10 18:00+0800\n"
+"Last-Translator: OpenAI Codex\n"
+"Language-Team: Chinese (Simplified Han script)\n"
+"Language: zh_Hans\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:52
+msgid "Allowed domain suffix"
+msgstr "允许的域名后缀"
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:68
+msgid "Authorize client"
+msgstr "添加授权"
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:76
+msgid "Authorized hostname"
+msgstr "授权域名"
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:43
+#: luci-app-acme-broker/root/usr/share/luci/menu.d/luci-app-acme-broker.json:3
+msgid "Certificate management"
+msgstr "证书管理"
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:75
+msgid "Choose a unique client ID using letters, numbers, hyphens or underscores."
+msgstr "请输入唯一的客户端标识，可使用字母、数字、连字符或下划线。"
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:72
+msgid "Client ID"
+msgstr "客户端标识"
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:86
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:103
+msgid "Client password"
+msgstr "客户端密码"
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:65
+msgid "Client permissions"
+msgstr "客户端授权"
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:44
+msgid "Clients keep their private keys. Authorize only trusted devices. DNS validation for a name also permits a wildcard directly below that name."
+msgstr "证书私钥保留在客户端。请只授权可信设备。对单个域名的 DNS 验证权限也能用于申请其下一级的通配符证书。"
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:87
+msgid "Copy the generated password now. Only its SHA-256 fingerprint is stored. Applying the change replaces the old password."
+msgstr "请立即复制新密码。系统只保存 SHA-256 指纹，应用后旧密码失效。"
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:82
+msgid "Credential fingerprint"
+msgstr "凭据指纹"
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:45
+msgid "DNS validation"
+msgstr "DNS 验证"
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:16
+msgid "DNS writer online"
+msgstr "DNS 写入端在线"
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:47
+msgid "Enable service"
+msgstr "启用服务"
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:69
+msgid "Enabled"
+msgstr "启用"
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:81
+msgid "Enter a unique subdomain other than the router hostname."
+msgstr "请输入未分配的子域名，不能使用路由器管理域名。"
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:21
+msgid "Expires"
+msgstr "到期时间"
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:85
+msgid "Generate a client password first."
+msgstr "请先生成客户端密码。"
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:89
+msgid "Generate password"
+msgstr "生成密码"
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:49
+msgid "LAN IPv4 address"
+msgstr "内网 IPv4 地址"
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:16
+msgid "Local DNS hook"
+msgstr "本地 DNS 更新脚本"
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:58
+msgid "Local HTTP proxy"
+msgstr "本机 HTTP 代理"
+
+#: luci-app-acme-broker/root/usr/share/rpcd/acl.d/luci-app-acme-broker.json:3
+msgid "Manage DNS challenge authorizations"
+msgstr "管理 DNS 验证授权"
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:94
+msgid "Open LuCI over HTTPS."
+msgstr "请通过 HTTPS 打开 LuCI。"
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:28
+msgid "Recent requests"
+msgstr "近期请求"
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:61
+msgid "Renew router certificate"
+msgstr "自动续签路由器证书"
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:62
+msgid "Requires a DNS writer. Checks every 12 hours and renews during the final 30 days."
+msgstr "需配置 DNS 写入端。每 12 小时检查一次，剩余有效期不足 30 天时续签。"
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:20
+msgid "Router certificate"
+msgstr "路由器证书"
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:55
+msgid "Router hostname"
+msgstr "路由器域名"
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:22
+msgid "Service offline"
+msgstr "服务未运行"
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:60
+msgid "Use a loopback HTTP proxy."
+msgstr "请使用本机回环地址的 HTTP 代理。"
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:16
+msgid "Waiting for DNS writer"
+msgstr "等待 DNS 写入端"

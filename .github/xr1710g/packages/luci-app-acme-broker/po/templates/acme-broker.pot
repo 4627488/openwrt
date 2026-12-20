@@ -1,0 +1,139 @@
+msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8"
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:52
+msgid "Allowed domain suffix"
+msgstr ""
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:68
+msgid "Authorize client"
+msgstr ""
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:76
+msgid "Authorized hostname"
+msgstr ""
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:43
+#: luci-app-acme-broker/root/usr/share/luci/menu.d/luci-app-acme-broker.json:3
+msgid "Certificate management"
+msgstr ""
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:75
+msgid ""
+"Choose a unique client ID using letters, numbers, hyphens or underscores."
+msgstr ""
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:72
+msgid "Client ID"
+msgstr ""
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:86
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:103
+msgid "Client password"
+msgstr ""
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:65
+msgid "Client permissions"
+msgstr ""
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:44
+msgid ""
+"Clients keep their private keys. Authorize only trusted devices. DNS "
+"validation for a name also permits a wildcard directly below that name."
+msgstr ""
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:87
+msgid ""
+"Copy the generated password now. Only its SHA-256 fingerprint is stored. "
+"Applying the change replaces the old password."
+msgstr ""
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:82
+msgid "Credential fingerprint"
+msgstr ""
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:45
+msgid "DNS validation"
+msgstr ""
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:16
+msgid "DNS writer online"
+msgstr ""
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:47
+msgid "Enable service"
+msgstr ""
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:69
+msgid "Enabled"
+msgstr ""
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:81
+msgid "Enter a unique subdomain other than the router hostname."
+msgstr ""
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:21
+msgid "Expires"
+msgstr ""
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:85
+msgid "Generate a client password first."
+msgstr ""
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:89
+msgid "Generate password"
+msgstr ""
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:49
+msgid "LAN IPv4 address"
+msgstr ""
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:16
+msgid "Local DNS hook"
+msgstr ""
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:58
+msgid "Local HTTP proxy"
+msgstr ""
+
+#: luci-app-acme-broker/root/usr/share/rpcd/acl.d/luci-app-acme-broker.json:3
+msgid "Manage DNS challenge authorizations"
+msgstr ""
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:94
+msgid "Open LuCI over HTTPS."
+msgstr ""
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:28
+msgid "Recent requests"
+msgstr ""
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:61
+msgid "Renew router certificate"
+msgstr ""
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:62
+msgid ""
+"Requires a DNS writer. Checks every 12 hours and renews during the final 30 "
+"days."
+msgstr ""
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:20
+msgid "Router certificate"
+msgstr ""
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:55
+msgid "Router hostname"
+msgstr ""
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:22
+msgid "Service offline"
+msgstr ""
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:60
+msgid "Use a loopback HTTP proxy."
+msgstr ""
+
+#: luci-app-acme-broker/htdocs/luci-static/resources/view/acmebroker.js:16
+msgid "Waiting for DNS writer"
+msgstr ""

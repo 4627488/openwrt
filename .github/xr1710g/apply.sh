@@ -6,7 +6,7 @@ revision() {
 }
 
 if [[ $1 == packages ]]; then
-  for name in luci-app-mlo luci-app-xr1710g-fan; do
+  for name in luci-app-mlo luci-app-xr1710g-fan luci-app-acme-broker; do
     if [[ -d package/feeds/luci/$name || -d feeds/luci/applications/$name ]]; then
       echo "$name=upstream"
       continue
@@ -23,6 +23,17 @@ if [[ $1 == packages ]]; then
       chmod 0755 "$dst/root/etc/init.d/xrfan"
     fi
     git add -f "$dst"
+    if [[ $name == luci-app-acme-broker ]]; then
+      chmod 0755 "$dst/root/etc/init.d/acmebroker"
+      git add -f "$dst/root/etc/init.d/acmebroker"
+      mkdir -p "$dst/root/usr/sbin"
+      binary="$PWD/$dst/root/usr/sbin/acme-broker"
+      (
+        cd "$overlay/broker"
+        go test -mod=readonly ./...
+        CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -mod=readonly -buildvcs=false -trimpath -ldflags="-s -w" -o "$binary" .
+      )
+    fi
     echo "$name=local"
   done
   exit 0
