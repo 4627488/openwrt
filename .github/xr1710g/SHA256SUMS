@@ -7,10 +7,10 @@ a2cd9dd13c612c46e57e84cafe1c920ea162be7aa442b1cb9c06cfe5d3606065  411-xr1710g.pa
 d5ca3fb5e407c3ce1f799d332a4a96088cebe0940bd4cbe1ae425431a26ab629  apply.sh
 6be317edbbc20d1e903b685a1e5196fe87e24c3f998e0e59a2d05393f5faf44f  eht320.patch
 142e52767e856011f3e4db8d0bb5208703adc82549ba35a4a4909bcac6aeb5ac  npu-memory.patch
-7022d161e1eee63f44ce8a8fb5ec63cc05eba8f40b1b95494c3bde7ce415a9b5  packages/luci-app-mlo/htdocs/luci-static/resources/view/mlo.js
-370efe7ff4ec597a3488d53d78ab9840c747c31d21a0617e6824f4463d23ae70  packages/luci-app-mlo/Makefile
-b0bb3a3c6978fcd34717146f1d9a7e0c26aa4946404cc08e71ac0928a5c9f5d7  packages/luci-app-mlo/po/templates/mlo.pot
-b690784a71ea9c619c9f4726c14a2c1bd8d9ca71a4173e3f3d6de63fcb32acd4  packages/luci-app-mlo/po/zh_Hans/mlo.po
+8e08204d82e0c7a277689f43e549a9b8e190f0e3d91e37a00b15b81e4de7690e  packages/luci-app-mlo/htdocs/luci-static/resources/view/mlo.js
+40cc03ec1dea9a869043c399c523618ca5f7cf0dd9668131425ea3dd26d33467  packages/luci-app-mlo/Makefile
+b4a66d3110e914060b4cceb5655141319b2713d4b19de90c2c0d63cb21609710  packages/luci-app-mlo/po/templates/mlo.pot
+7a50fb991c318fab56463a60f244cd71b0ce6b78250b480d589dbede17741611  packages/luci-app-mlo/po/zh_Hans/mlo.po
 3b0a1612b854aa11dcbf77945b443b40eabaf955cb13f9a0ed6dbe2ed0c03a80  packages/luci-app-mlo/root/usr/share/luci/menu.d/luci-app-mlo.json
 4b09129cd3063c4c78c2c99599882453ca081af75edda7c7e2d620cb914ffdeb  packages/luci-app-mlo/root/usr/share/rpcd/acl.d/luci-app-mlo.json
 ee1f74aa5a1a1b69253bd1edf04e050191dbca4e33d737711fa61b2890d1b391  packages/luci-app-xr1710g-fan/htdocs/luci-static/resources/view/xrfan.js

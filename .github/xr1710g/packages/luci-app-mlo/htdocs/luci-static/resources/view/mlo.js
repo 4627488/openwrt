@@ -20,6 +20,29 @@ const callIwinfoAssoclist = rpc.declare({
 	expect: { results: [] }
 });
 
+// ui.Select renders checkboxes but its value accessors only handle radio buttons.
+const BandSelect = ui.Select.extend({
+	bind(node) {
+		this.super('bind', [ node ]);
+		this.setChangeEvents(node, 'change');
+		const first = node.querySelector('input');
+		if (first)
+			this.setUpdateEvents(first, 'blur');
+		node.addEventListener('change', () => this.triggerValidation());
+		return node;
+	},
+
+	getValue() {
+		return Array.from(this.node.querySelectorAll('input:checked'), input => input.value);
+	},
+
+	setValue(value) {
+		const selected = uniqueValues(value);
+		for (const input of this.node.querySelectorAll('input'))
+			input.checked = selected.includes(input.value);
+	}
+});
+
 function listValues(value) {
 	return L.toArray(value).map(v => String(v).trim()).filter(v => v.length > 0);
 }
@@ -55,351 +78,69 @@ function nextSectionName(prefix) {
 }
 
 function radioLabel(radio) {
-	let bits = [radio['.name']];
-
-	if (radio.band)
-		bits.push(radio.band);
-
-	if (radio.channel)
-		bits.push(_('channel %s').format(radio.channel));
-
-	return bits.join(' | ');
+	const band = { '2g': '2.4 GHz', '5g': '5 GHz', '6g': '6 GHz', '60g': '60 GHz' }[radio.band];
+	const details = [ band || radio['.name'] ];
+	if (radio.channel && radio.channel != 'auto')
+		details.push(_('channel %s').format(radio.channel));
+	if (radio.htmode)
+		details.push(radio.htmode.replace(/^EHT(\d+)$/, '$1 MHz'));
+	return details.join(' · ').replace(/ (GHz|MHz)/g, '\u00a0$1');
 }
 
-function radioMap(radios) {
-	let out = {};
-
-	for (let radio of radios)
-		out[radio['.name']] = radio;
-
-	return out;
+function isProfile(cfg) {
+	return [ 'ap', 'sta' ].includes(cfg.mode) &&
+		(cfg.mlo == '1' || uniqueValues(cfg.device).length > 1);
 }
 
-function renderBadge(label) {
-	return E('span', { 'class': 'ifacebadge' }, label);
-}
-
-function renderMetaLine(label, value) {
-	return E('div', {}, [ E('strong', {}, label), ' ', value ]);
-}
-
-function compactChildren(items) {
-	return items.filter(item => item !== null && item !== undefined && item !== false);
-}
-
-function renderJoinedValues(values, mapper) {
-	let out = [];
-
-	for (let i = 0; i < values.length; i++) {
-		if (i > 0)
-			out.push(', ');
-
-		out.push(mapper(values[i], i));
-	}
-
-	return out;
-}
-
-function replaceNode(oldNode, newNode) {
-	if (oldNode && oldNode.parentNode)
-		oldNode.parentNode.replaceChild(newNode, oldNode);
-}
-
-function stationKey(station) {
-	if (typeof(station) == 'string')
-		return station.toLowerCase();
-
-	if (!station || typeof(station) != 'object')
-		return null;
-
-	return (station.mac || station.addr || station.mld_addr || station.mldAddr ||
-		station.address || JSON.stringify(station)).toLowerCase();
-}
-
-function flattenWirelessStatus(status) {
-	let runtime = {
-		radios: [],
-		sections: {},
-		activeMldIfnames: []
-	};
-
-	for (let radioName in status || {}) {
-		let radio = status[radioName] || {};
-		let cfg = radio.config || {};
-
-		runtime.radios.push({
-			name: radioName,
-			up: !!radio.up,
-			band: cfg.band,
-			channel: cfg.channel
-		});
-
-		for (let iface of L.toArray(radio.interfaces)) {
-			let sid = iface.section;
-			let ifaceCfg = iface.config || {};
-			let info;
-
-			if (!sid)
-				continue;
-
-			info = runtime.sections[sid] || {
-				ifnames: [],
-				radios: [],
-				up: false,
-				stations: 0,
-				stationMap: {},
-				mode: null,
-				ssid: null,
-				encryption: null,
-				mldDetected: false
-			};
-
-			if (iface.ifname && info.ifnames.indexOf(iface.ifname) < 0)
-				info.ifnames.push(iface.ifname);
-
-			if (info.radios.indexOf(radioName) < 0)
-				info.radios.push(radioName);
-
-			info.up = info.up || !!radio.up;
-			info.mode = info.mode || ifaceCfg.mode;
-			info.ssid = info.ssid || ifaceCfg.ssid;
-			info.encryption = info.encryption || ifaceCfg.encryption;
-			info.mldDetected = info.mldDetected ||
-				(iface.ifname && iface.ifname.indexOf('-mld') > -1) ||
-				uniqueValues(ifaceCfg.device).length > 1;
-
-			for (let station of L.toArray(iface.stations)) {
-				let key = stationKey(station);
-
-				if (key)
-					info.stationMap[key] = true;
+// Count clients once per network, even when several radios report the same MLD.
+async function readRuntime(status) {
+	const states = {};
+	for (const cfg of uci.sections('wireless', 'wifi-iface').filter(isProfile)) {
+		const devices = new Set();
+		const links = new Set();
+		for (const [name, radio] of Object.entries(status || {})) {
+			for (const iface of radio.interfaces || []) {
+				if (iface.section != cfg['.name'] || !radio.up || !iface.ifname)
+					continue;
+				devices.add(iface.ifname);
+				links.add(name);
 			}
-
-			info.stations = Object.keys(info.stationMap).length;
-
-			runtime.sections[sid] = info;
-
-			if (iface.ifname && iface.ifname.indexOf('-mld') > -1 && runtime.activeMldIfnames.indexOf(iface.ifname) < 0)
-				runtime.activeMldIfnames.push(iface.ifname);
 		}
+		states[cfg['.name']] = { devices, links, count: null };
 	}
 
-	runtime.radios.sort((a, b) => L.naturalCompare(a.name, b.name));
-	runtime.activeMldIfnames.sort(L.naturalCompare);
-
-	return runtime;
-}
-
-function enrichRuntimeStations(runtime) {
-	let tasks = [];
-
-	for (let sectionName in runtime.sections) {
-		let info = runtime.sections[sectionName];
-
-		info.stationMap = {};
-		info.stations = 0;
-
-		for (let ifname of info.ifnames) {
-			tasks.push(
-				L.resolveDefault(callIwinfoAssoclist(ifname, null), []).then(function(stations) {
-					for (let station of L.toArray(stations)) {
-						let key = stationKey(station);
-
-						if (key)
-							info.stationMap[key] = true;
-					}
-
-					info.stations = Object.keys(info.stationMap).length;
-				})
-			);
+	await Promise.all(Object.values(states).map(async state => {
+		if (!state.devices.size)
+			return;
+		const lists = await Promise.all(Array.from(state.devices, name =>
+			L.resolveDefault(callIwinfoAssoclist(name, null), null)));
+		if (lists.every(Array.isArray)) {
+			const clients = lists.flat().map(sta => sta.mld_addr || sta.mac || sta.addr);
+			if (clients.every(Boolean))
+				state.count = new Set(clients.map(mac => mac.toLowerCase())).size;
 		}
+	}));
+	return states;
+}
+
+function renderStatus(sid, states) {
+	const cfg = uci.get('wireless', sid);
+	const state = states[sid];
+	const node = E('div', { 'data-mlo-status': sid });
+	if (cfg.disabled == '1')
+		node.appendChild(E('em', _('Disabled')));
+	else if (!state?.devices.size)
+		node.appendChild(E('em', _('No active interface reported')));
+	else {
+		node.appendChild(E('strong', _('Active')));
+		if (cfg.mode == 'ap' && state.count != null)
+			node.appendChild(document.createTextNode(' · ' + _('Clients: %d').format(state.count)));
+		node.title = Array.from(state.devices).join(', ');
+		const missing = uniqueValues(cfg.device).filter(name => !state.links.has(name));
+		if (missing.length)
+			node.appendChild(E('div', {}, [ _('Not reported: %s').format(missing.join(', ')) ]));
 	}
-
-	return Promise.all(tasks).then(function() {
-		return runtime;
-	});
-}
-
-function collectSummary(runtime, radios) {
-	let sections = uci.sections('wireless', 'wifi-iface');
-	let summary = {
-		totalIfaces: sections.length,
-		mloIfaces: 0,
-		enabledIfaces: 0,
-		invalidMlo: 0,
-		activeMlo: 0,
-		customIfname: 0,
-		warnings: []
-	};
-
-	for (let section of sections) {
-		let devices = uniqueValues(section.device);
-		let isMlo = section.mlo == '1' || devices.length > 1;
-		let runtimeInfo = runtime.sections[section['.name']];
-
-		if (section.disabled != '1')
-			summary.enabledIfaces++;
-
-		if (!isMlo)
-			continue;
-
-		summary.mloIfaces++;
-
-		if (devices.length < 2)
-			summary.invalidMlo++;
-
-		if (section.ifname)
-			summary.customIfname++;
-
-		if (runtimeInfo && (runtimeInfo.mldDetected || runtimeInfo.ifnames.length))
-			summary.activeMlo++;
-	}
-
-	if (radios.length < 2)
-		summary.warnings.push(_('Only one radio is configured. MLO needs at least two radios.'));
-
-	if (!summary.totalIfaces)
-		summary.warnings.push(_('No wireless interfaces are configured yet.'));
-	else if (!summary.mloIfaces)
-		summary.warnings.push(_('No MLO-enabled wireless interface is configured yet.'));
-
-	if (summary.invalidMlo)
-		summary.warnings.push(_('%d MLO interface(s) still have fewer than two radios selected.').format(summary.invalidMlo));
-
-	if (summary.mloIfaces && !runtime.activeMldIfnames.length)
-		summary.warnings.push(_('MLO is configured, but no active runtime MLD interface is currently reported.'));
-
-	if (summary.customIfname)
-		summary.warnings.push(_('%d MLO interface(s) override the auto-generated MLD ifname.').format(summary.customIfname));
-
-	return summary;
-}
-
-function renderMetric(label, value) {
-	return E('div', { 'class': 'tr' }, [
-		E('div', { 'class': 'td left' }, label),
-		E('div', { 'class': 'td left' }, value)
-	]);
-}
-
-function renderSummaryBox(runtime, summary, addApMlo, addStaMlo, refreshStatus) {
-	let warningList = summary.warnings.length
-		? E('ul', { 'class': 'alert-message warning' },
-			summary.warnings.map(w => E('li', {}, w)))
-		: E('div', {},
-			_('Runtime detection looks healthy. Auto-generated MLD names appear as <code>ap-mldX</code> or <code>sta-mldX</code>.'));
-
-		return E('div', {
-			'class': 'cbi-section',
-			'data-mlo-summary-box': '1'
-		}, [
-			E('h3', _('MLO Overview')),
-			E('div', {
-				'class': 'table'
-			}, [
-			renderMetric(_('Configured radios'), String(runtime.radios.length)),
-			renderMetric(_('Wireless interfaces'), String(summary.totalIfaces)),
-			renderMetric(_('MLO-enabled'), String(summary.mloIfaces)),
-			renderMetric(_('Active MLD ifnames'), runtime.activeMldIfnames.length ? runtime.activeMldIfnames.join(', ') : _('none'))
-		]),
-		E('div', {
-			'class': 'cbi-section-create'
-		}, [
-			E('button', {
-				'class': 'cbi-button cbi-button-add',
-				'click': function(ev) {
-					ev.preventDefault();
-					return addApMlo();
-				}
-			}, _('Quick Add AP MLO')),
-			E('button', {
-				'class': 'cbi-button',
-				'click': function(ev) {
-					ev.preventDefault();
-					return addStaMlo();
-				}
-			}, _('Quick Add STA MLO')),
-			E('button', {
-				'class': 'cbi-button',
-				'click': function(ev) {
-					ev.preventDefault();
-					return refreshStatus();
-				}
-			}, _('Refresh Runtime Status'))
-		]),
-		warningList
-	]);
-}
-
-function renderSectionOverview(section_id, radiosByName) {
-	let cfg = uci.get('wireless', section_id) || {};
-	let devices = uniqueValues(cfg.device);
-	let networks = uniqueValues(cfg.network);
-	let issues = [];
-
-	if (cfg.mlo == '1' && devices.length < 2)
-		issues.push(E('div', { 'class': 'alert-message warning' }, _('Needs at least two radios')));
-
-	if (cfg.mlo == '1' && cfg.mode == 'ap' && ![ 'sae', 'sae-mixed', 'owe' ].includes(cfg.encryption))
-		issues.push(E('div', { 'class': 'alert-message warning' }, _('AP MLO is usually paired with WPA3-SAE or OWE')));
-
-	if (cfg.mlo == '1' && cfg.ifname && cfg.ifname.indexOf('mld') < 0)
-		issues.push(E('div', { 'class': 'alert-message warning' }, _('Custom ifname overrides the default ap-mldX / sta-mldX naming')));
-
-		return E('div', {
-			'data-mlo-overview-section': section_id
-		}, [
-			E('div', {}, [
-			renderBadge(cfg.mlo == '1' ? _('MLO') : _('Single-link')),
-			renderBadge((cfg.mode || 'ap').toUpperCase()),
-			renderBadge(cfg.disabled == '1' ? _('Disabled') : _('Enabled'))
-			]),
-			renderMetaLine(_('SSID'), cfg.ssid ? document.createTextNode(cfg.ssid) : E('em', _('unset'))),
-			renderMetaLine(_('Radios'), devices.length
-				? renderJoinedValues(devices, dev => radiosByName[dev] ? radioLabel(radiosByName[dev]) : dev)
-				: E('em', _('none'))),
-			renderMetaLine(_('Networks'), networks.length ? networks.join(', ') : E('em', _('none'))),
-			renderMetaLine(_('Security'), cfg.encryption || E('em', _('unset'))),
-			issues
-	]);
-}
-
-function renderRuntimeCell(section_id, runtime) {
-	let cfg = uci.get('wireless', section_id) || {};
-	let state = runtime.sections[section_id];
-
-	if (cfg.disabled == '1') {
-		return E('div', {
-			'data-mlo-runtime-section': section_id
-		}, [
-			renderBadge(_('Disabled')),
-			E('div', {}, _('Section is disabled in UCI'))
-		]);
-	}
-
-	if (!state) {
-		return E('div', {
-			'data-mlo-runtime-section': section_id
-		}, [
-			renderBadge(_('No runtime state')),
-			E('div', {}, _('No active interface was reported yet')),
-			cfg.mlo == '1'
-				? E('div', {}, _('Save & Apply, then verify driver support if this persists'))
-				: null
-		]);
-	}
-
-	return E('div', {
-		'data-mlo-runtime-section': section_id
-	}, [
-		E('div', {}, compactChildren([
-			renderBadge(state.up ? _('Active') : _('Present')),
-			state.mldDetected ? renderBadge(_('MLD runtime')) : null
-		])),
-		renderMetaLine(_('ifname'), state.ifnames.length ? state.ifnames.join(', ') : E('em', _('unknown'))),
-		renderMetaLine(_('Runtime radios'), state.radios.join(', ')),
-		renderMetaLine(_('Stations'), String(state.stations))
-	]);
+	return node;
 }
 
 return view.extend({
@@ -415,37 +156,37 @@ return view.extend({
 
 	render: function(data) {
 		let m, s, o;
-		let initialStatus = data[2] || {};
-		let radios = uci.sections('wireless', 'wifi-device');
-		let networks = uci.sections('network', 'interface');
-		let radiosByName = radioMap(radios);
-		let runtime = flattenWirelessStatus(initialStatus);
-		let summary = collectSummary(runtime, radios);
+		const radios = uci.sections('wireless', 'wifi-device');
+		const networks = uci.sections('network', 'interface');
+		const radiosByName = Object.fromEntries(radios.map(r => [ r['.name'], r ]));
+		let runtime = {};
 		let quickAdd;
-		let refreshRuntime;
 
-		m = new form.Map('wireless', _('Wi-Fi MLO'));
-
-		s = m.section(form.GridSection, 'wifi-iface', _('Wireless Interfaces'));
+		m = new form.Map('wireless', _('Wi-Fi MLO'),
+			_('Configured bands are shared by one network. Each client negotiates its own links.'));
+		s = m.section(form.GridSection, 'wifi-iface', _('MLO networks'));
 		s.anonymous = true;
 		s.addremove = true;
 		s.sortable = false;
 		s.nodescriptions = true;
-		s.addbtntitle = _('Add MLO-ready interface');
-		s.modaltitle = _('Edit wireless interface');
-		s.sectiontitle = function(section_id) {
-			return optionValue(section_id, 'ssid') ||
-				optionValue(section_id, 'ifname') ||
-				section_id;
+		s.addbtntitle = _('Add access point');
+		s.modaltitle = _('Edit MLO network');
+		s.filter = function(sid) {
+			return isProfile(uci.get('wireless', sid));
 		};
-
-		/* 802.11s mesh backhaul interfaces are managed exclusively
-		 * from Network -> Wireless; never expose them to the AP/STA
-		 * editor on this page. */
-		s.filter = function(section_id) {
-			return [ 'ap', 'sta' ].includes(optionValue(section_id, 'mode')) &&
-				(optionValue(section_id, 'mlo') == '1' ||
-				 uniqueValues(optionValue(section_id, 'device')).length > 1);
+		s.renderSectionPlaceholder = function() {
+			return E('em', _('No MLO networks configured. Add an access point to get started.'));
+		};
+		const renderAdd = s.renderSectionAdd;
+		s.renderSectionAdd = function(...args) {
+			const buttons = renderAdd.apply(this, args);
+			buttons.appendChild(E('button', {
+				'type': 'button',
+				'class': 'cbi-button cbi-button-add',
+				'disabled': this.map.readonly || null,
+				'click': ui.createHandlerFn(this, () => quickAdd('sta'))
+			}, _('Add client')));
+			return buttons;
 		};
 
 		quickAdd = function(mode) {
@@ -496,16 +237,29 @@ return view.extend({
 			return quickAdd('ap');
 		};
 
-		o = s.option(form.DummyValue, '_overview', _('Profile'));
+		o = s.option(form.DummyValue, '_profile', _('Network name'));
 		o.modalonly = false;
-		o.textvalue = function(section_id) {
-			return renderSectionOverview(section_id, radiosByName);
+		o.textvalue = function(sid) {
+			const cfg = uci.get('wireless', sid);
+			const mode = cfg.mode == 'sta' ? _('Client') : _('Access Point');
+			const security = cfg.encryption == 'sae' ? 'WPA3' : cfg.encryption;
+			const details = [ mode, ...uniqueValues(cfg.network), security ].filter(Boolean);
+			return E('div', { 'style': 'white-space:normal;overflow-wrap:anywhere' }, [
+				E('strong', {}, [ cfg.ssid || sid ]),
+				E('div', {}, [ details.join(' · ') ]),
+				renderStatus(sid, runtime)
+			]);
 		};
 
-		o = s.option(form.DummyValue, '_runtime', _('Runtime'));
+		o = s.option(form.DummyValue, '_bands', _('Configured bands'));
 		o.modalonly = false;
-		o.textvalue = function(section_id) {
-			return renderRuntimeCell(section_id, runtime);
+		o.textvalue = function(sid) {
+			const names = uniqueValues(optionValue(sid, 'device'));
+			const rows = names.map(name =>
+				E('div', {}, [ radiosByName[name] ? radioLabel(radiosByName[name]) : name ]));
+			if (names.length < 2)
+				rows.push(E('em', _('MLO requires at least two radio devices')));
+			return E('div', { 'style': 'white-space:normal' }, rows);
 		};
 
 		s.tab('general', _('General'));
@@ -518,10 +272,11 @@ return view.extend({
 		o.default = '0';
 		o.rmempty = false;
 
-		o = s.taboption('general', form.Flag, 'mlo', _('Enable MLO'),
-			_('When enabled, this <code>wifi-iface</code> spans multiple radios through a multi-value <code>device</code> list.'));
-		o.default = o.enabled;
+		o = s.taboption('general', form.Value, 'ssid', _('SSID'));
+		o.datatype = 'maxlength(32)';
 		o.rmempty = false;
+		o.depends('mode', 'ap');
+		o.depends('mode', 'sta');
 
 		o = s.taboption('general', form.ListValue, 'mode', _('Mode'));
 		o.value('ap', _('Access Point'));
@@ -529,23 +284,41 @@ return view.extend({
 		o.default = 'ap';
 		o.rmempty = false;
 
-		o = s.taboption('general', form.MultiValue, 'device', _('Radio devices'),
-			_('Select one radio for normal Wi-Fi, or two or more radios for MLO.'));
-		for (let radio of radios)
-			o.value(radio['.name'], radioLabel(radio));
+		o = s.taboption('general', form.MultiValue, 'device', _('Frequency bands'),
+			_('Select at least two Wi-Fi 7 radios. Change channels and widths under Network → Wireless.'));
+		for (const radio of radios)
+			o.value(radio['.name'], document.createTextNode(radioLabel(radio)));
 		o.rmempty = false;
-		o.widget = 'select';
-		o.validate = function(section_id, value) {
-			let values = uniqueValues(value);
-			let mloOption = this.section.children.find(opt => opt.option == 'mlo');
-			let mloEnabled = mloOption ? mloOption.formvalue(section_id) : optionValue(section_id, 'mlo');
-
-			if (!values.length)
-				return _('Select at least one radio device');
-
-			if (mloEnabled == '1' && values.length < 2)
+		o.renderWidget = function(sid, index, value) {
+			const widget = new BandSelect(uniqueValues(value), this.transformChoices(), {
+				id: this.cbid(sid),
+				widget: 'checkbox',
+				orientation: 'vertical',
+				multiple: true,
+				sort: this.keylist,
+				validate: () => this.validate(sid, widget.getValue()),
+				disabled: this.readonly ?? this.map.readonly
+			});
+			const list = widget.render();
+			for (const input of list.querySelectorAll('input'))
+				input.setAttribute('aria-label', radioLabel(radiosByName[input.value]));
+			list.style.display = 'grid';
+			list.style.gap = '0.5rem';
+			for (const br of list.querySelectorAll('br'))
+				br.remove();
+			for (const item of list.querySelectorAll('.cbi-checkbox')) {
+				item.style.display = 'flex';
+				item.style.alignItems = 'center';
+				item.style.columnGap = '0.25rem';
+			}
+			return list;
+		};
+		o.validate = function(sid, value) {
+			const names = uniqueValues(value);
+			if (names.length < 2)
 				return _('MLO requires at least two radio devices');
-
+			if (names.some(name => !/^EHT/.test(radiosByName[name]?.htmode)))
+				return _('Set each selected radio to Wi-Fi 7 (EHT) under Network → Wireless.');
 			return true;
 		};
 
@@ -554,18 +327,9 @@ return view.extend({
 		for (let network of networks)
 			o.value(network['.name']);
 		o.rmempty = true;
-		o.widget = 'select';
-		o.modalonly = true;
-
-		o = s.taboption('general', form.Value, 'ssid', _('SSID'));
-		o.datatype = 'maxlength(32)';
-		o.rmempty = false;
-		o.depends('mode', 'ap');
-		o.depends('mode', 'sta');
 
 		o = s.taboption('general', form.Flag, 'hidden', _('Hide SSID'));
 		o.depends('mode', 'ap');
-		o.modalonly = true;
 
 		o = s.taboption('security', form.ListValue, 'encryption', _('Encryption'),
 			_('For MLO access points, use WPA3-SAE and require management frame protection.'));
@@ -576,8 +340,7 @@ return view.extend({
 		o.value('owe', _('OWE'));
 		o.value('none', _('No encryption'));
 		o.validate = function(section_id, value) {
-			const flag = this.section.children.find(opt => opt.option == 'mlo');
-			if (flag.formvalue(section_id) == '1' && ![ 'sae', 'sae-mixed', 'owe' ].includes(value))
+			if (![ 'sae', 'sae-mixed', 'owe' ].includes(value))
 				return _('Select WPA3-SAE, WPA2/WPA3 mixed or OWE for MLO.');
 			return true;
 		};
@@ -592,7 +355,6 @@ return view.extend({
 		o.depends('encryption', 'sae-mixed');
 		o.depends('encryption', 'psk2');
 		o.depends('encryption', 'psk-mixed');
-		o.modalonly = true;
 		o.validate = function(section_id, value) {
 			let encryptionOption = this.section.children.find(opt => opt.option == 'encryption');
 			let encryption = encryptionOption ? encryptionOption.formvalue(section_id) : optionValue(section_id, 'encryption');
@@ -614,92 +376,60 @@ return view.extend({
 		o.depends('encryption', 'psk2');
 		o.depends('encryption', 'psk-mixed');
 		o.depends('encryption', 'owe');
-		o.modalonly = true;
 
 		o = s.taboption('advanced', form.Value, 'ifname', _('Interface name'),
 			_('Optional override. Leave empty to use auto-generated names such as <code>ap-mld0</code> or <code>sta-mld0</code>.'));
 		o.datatype = 'netdevname';
 		o.placeholder = 'ap-mld0';
-		o.modalonly = true;
 
 		o = s.taboption('advanced', form.Value, 'macaddr', _('MAC address'),
 			_('Optional override for the generated interface MAC address.'));
 		o.datatype = 'macaddr';
-		o.modalonly = true;
 
 		o = s.taboption('advanced', form.Value, 'bssid', _('BSSID'));
 		o.datatype = 'macaddr';
 		o.depends('mode', 'sta');
-		o.modalonly = true;
 
 		o = s.taboption('advanced', form.Flag, 'wds', _('Enable WDS / 4-address mode'));
 		o.depends('mode', 'ap');
 		o.depends('mode', 'sta');
-		o.modalonly = true;
 
 		o = s.taboption('advanced', form.Flag, 'uapsd', _('Enable U-APSD'));
 		o.depends('mode', 'ap');
-		o.modalonly = true;
 
 		o = s.taboption('advanced', form.Flag, 'ocv', _('Enable OCV'));
 		o.depends('encryption', 'sae');
 		o.depends('encryption', 'sae-mixed');
 		o.depends('encryption', 'owe');
-		o.modalonly = true;
 
 		o = s.taboption('advanced', form.Flag, 'disassoc_low_ack', _('Disassociate on low ACK'));
 		o.depends('mode', 'ap');
-		o.modalonly = true;
 
-		refreshRuntime = function(nodes) {
-			return L.resolveDefault(callLuciWirelessDevices(), {}).then(function(status) {
-				let nextRuntime = flattenWirelessStatus(status);
-				return enrichRuntimeStations(nextRuntime).then(function(nextRuntime) {
-					let nextSummary = collectSummary(nextRuntime, radios);
-					let summaryNode = nodes.querySelector('[data-mlo-summary-box="1"]');
-					let nextSummaryNode = renderSummaryBox(nextRuntime, nextSummary,
-						function() { return quickAdd('ap'); },
-						function() { return quickAdd('sta'); },
-						function() { return refreshRuntime(nodes); });
+		// Keep edit fields out of the overview, including on narrow screens.
+		for (const field of s.children)
+			if (field.modalonly !== false)
+				field.modalonly = true;
 
-					runtime = nextRuntime;
-					summary = nextSummary;
-
-					replaceNode(summaryNode, nextSummaryNode);
-
-					uci.sections('wireless', 'wifi-iface').forEach(function(section) {
-						let overviewNode = nodes.querySelector('[data-mlo-overview-section="%s"]'.format(section['.name']));
-						let rowNode = nodes.querySelector('[data-mlo-runtime-section="%s"]'.format(section['.name']));
-
-						if (overviewNode)
-							replaceNode(overviewNode, renderSectionOverview(section['.name'], radiosByName));
-
-						if (rowNode)
-							replaceNode(rowNode, renderRuntimeCell(section['.name'], runtime));
-					});
-				});
-			});
-		};
-
-		return m.render().then(function(nodes) {
-			nodes.insertBefore(renderSummaryBox(runtime, summary,
-				function() { return quickAdd('ap'); },
-				function() { return quickAdd('sta'); },
-				function() { return refreshRuntime(nodes); }),
-			nodes.firstChild);
-
-			if (uci.sections('wireless', 'wifi-iface').some(w => w.mode == 'mesh'))
-				nodes.insertBefore(E('div', { 'class': 'alert-message notice' },
-					E('p', _('802.11s mesh backhaul interfaces are hidden on this page. Manage them from Network - Wireless.'))),
-					nodes.firstChild);
-
-			return refreshRuntime(nodes).then(function() {
-				poll.add(function() {
-					return refreshRuntime(nodes);
-				}, 5);
-
-				return nodes;
-			});
+		return readRuntime(data[2]).then(states => {
+			runtime = states;
+			return m.render();
+		}).then(nodes => {
+			const style = E('style', {}, [
+				'@media (max-width: 540px) { .mlo-networks td[data-name="_bands"], ' +
+				'.mlo-networks td[data-name="_profile"] { flex-basis: 100% !important; width: 100% !important; text-align: start !important; } }'
+			]);
+			poll.add(async () => {
+				const status = await L.resolveDefault(callLuciWirelessDevices(), null);
+				if (!status)
+					return;
+				runtime = await readRuntime(status);
+				for (const cell of nodes.querySelectorAll('[data-mlo-status]')) {
+					const sid = cell.dataset.mloStatus;
+					if (uci.get('wireless', sid))
+						cell.replaceWith(renderStatus(sid, runtime));
+				}
+			}, 5);
+			return E('div', { 'class': 'mlo-networks' }, [ style, nodes ]);
 		});
 	}
 });
